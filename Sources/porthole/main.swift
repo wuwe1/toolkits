@@ -6,8 +6,9 @@ porthole: your camera in a floating circle, above every window.
 
 usage: porthole [options]
   --size N              diameter in points (default 220)
-  --at POSITION         top-left | top | top-right | bottom-left | bottom | bottom-right
-                        (default bottom-right)
+  --at POSITION         top-left | top | top-right | bottom-left | bottom | bottom-right,
+                        or X,Y: the circle's top-left corner, in points from the
+                        screen's top-left (default bottom-right)
   --margin N            distance from the screen edge (default 32)
   --camera NAME         use the first camera whose name contains NAME
   --no-mirror           show the image as the camera sees it
@@ -23,6 +24,7 @@ hide the ring, Esc or right-click > Quit to quit (or Ctrl-C here).
 struct Options {
     var size: CGFloat = 220
     var at = "bottom-right"
+    var point: CGPoint?
     var margin: CGFloat = 32
     var camera: String?
     var mirror = true
@@ -64,8 +66,10 @@ func parse(_ args: [String]) -> Options {
         case "--size": o.size = number(a)
         case "--at":
             o.at = value(a)
+            let xy = o.at.split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+            if xy.count == 2 { o.point = CGPoint(x: xy[0], y: xy[1]); continue }
             guard positions.contains(o.at) else {
-                fail("--at takes one of \(positions.joined(separator: ", ")), got \"\(o.at)\"")
+                fail("--at takes one of \(positions.joined(separator: ", ")) or X,Y like 900,120, got \"\(o.at)\"")
             }
         case "--margin": o.margin = number(a)
         case "--camera": o.camera = value(a)
@@ -231,7 +235,12 @@ final class App: NSObject, NSApplicationDelegate {
     }
 
     func frame(size: CGFloat) -> NSRect {
-        let area = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
+        let screen = NSScreen.main ?? NSScreen.screens[0]
+        if let p = options.point {
+            // AppKit counts y up from the bottom; the option counts down from the top.
+            return NSRect(x: screen.frame.minX + p.x, y: screen.frame.maxY - p.y - size, width: size, height: size)
+        }
+        let area = screen.visibleFrame
         let m = options.margin
         let x: CGFloat
         switch options.at {

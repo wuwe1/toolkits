@@ -7,6 +7,7 @@ face is in the corner.
 ```sh
 porthole                      # bottom-right, 220 pt
 porthole --at top-right --size 280
+porthole --at 900,120          # top-left corner of the circle, points from the screen's top-left
 porthole --camera iPhone      # a Continuity Camera or any camera whose name holds "iPhone"
 porthole --list               # the cameras it can see
 ```
