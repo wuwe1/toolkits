@@ -21,13 +21,14 @@ and on every Space.
 
 ## Install
 
-macOS 14 or later, Swift 5.10 or later (Xcode or the Command Line Tools).
+macOS 14 or later.
 
 ```sh
-git clone https://github.com/wuwe1/porthole && cd porthole
-swift build -c release
-ln -s "$PWD/.build/release/porthole" ~/.local/bin/porthole   # any directory on your PATH
+nix profile install 'github:wuwe1/toolkits?dir=porthole'
 ```
+
+Or with Swift 5.10 or later (Xcode or the Command Line Tools): `swift build -c release` in this
+directory, then put `.build/release/porthole` on your PATH.
 
 The first run asks for camera access for your terminal app. If you said no,
 allow it in System Settings > Privacy & Security > Camera.
