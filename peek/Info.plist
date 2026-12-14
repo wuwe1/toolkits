@@ -3,10 +3,10 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleIdentifier</key>
-    <string>io.github.wuwe1.porthole</string>
+    <string>io.github.wuwe1.peek</string>
     <key>CFBundleName</key>
-    <string>porthole</string>
+    <string>peek</string>
     <key>NSCameraUsageDescription</key>
-    <string>porthole shows your camera in a floating circle.</string>
+    <string>peek shows your camera in a floating circle.</string>
 </dict>
 </plist>

@@ -1,8 +1,12 @@
 # toolkits
 
-Small tools, each in its own directory with its own flake.
+Small tools, each in its own directory. One flake builds them all:
+
+    nix run github:wuwe1/toolkits#<tool>
+    nix profile install github:wuwe1/toolkits#<tool>
 
 - [gh-attachment](gh-attachment): upload images or videos as GitHub user attachments and print their URLs, with gh's token
 - [ghostty-theme-picker](ghostty-theme-picker): pick Ghostty's light and dark theme, and see it at once (macOS)
-- [peek](peek): keep a window or a video in a small panel above everything (macOS)
-- [porthole](porthole): your camera in a floating circle, above every window (macOS)
+- [peek](peek): keep a window, a video or the camera in a small panel above everything (macOS)
+- [quicklook](quicklook): Finder's Quick Look panel from the terminal (macOS)
+- [sessions](sessions): Claude Code sessions across projects and terminals: resume, save and restore into herdr, render as an image

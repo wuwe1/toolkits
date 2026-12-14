@@ -17,5 +17,5 @@ comment or a README. From then on anyone who can see that content can see the fi
 ## Install
 
 ```sh
-nix profile install 'github:wuwe1/toolkits?dir=gh-attachment'
+nix profile install github:wuwe1/toolkits#gh-attachment
 ```
