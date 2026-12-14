@@ -17,10 +17,22 @@
           lib.mapAttrs (name: _: pkgs.callPackage ./${name}/package.nix { }) tools
         )
       );
-      checks = each (pkgs: {
-        sessions = pkgs.runCommand "sessions-tests" { nativeBuildInputs = [ pkgs.nodejs_24 ]; } ''
-          cd ${./sessions} && node --test && touch $out
-        '';
-      });
+      checks = each (
+        pkgs:
+        {
+          sessions = pkgs.runCommand "sessions-tests" { nativeBuildInputs = [ pkgs.nodejs_24 ]; } ''
+            cd ${./sessions} && node --test && touch $out
+          '';
+        }
+        // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
+          # peek's model, built alone with its tests and run
+          peek = pkgs.runCommand "peek-tests" { nativeBuildInputs = [ pkgs.swift ]; } ''
+            # main.swift by name: only that file may have top-level code
+            cp ${./peek/Model.swift} Model.swift && cp ${./peek/Tests/main.swift} main.swift
+            swiftc -swift-version 6 -warnings-as-errors -module-cache-path $TMPDIR/cache -o tests Model.swift main.swift
+            ./tests && touch $out
+          '';
+        }
+      );
     };
 }

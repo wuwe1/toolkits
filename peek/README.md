@@ -1,33 +1,41 @@
 # peek
 
-Keep a window, a video or your camera in a small panel above everything, so it stays in view while
-something else has the screen. Made for agents, which drive a browser behind other windows: the
-person sees what the agent sees without the window coming forward. The camera, in a circle, is for
-screen recordings and talks: your face in the corner.
+Keep windows and videos in view, above everything, while something else has the screen. Made for
+agents, which drive a browser behind other windows: the person sees what the agent sees without the
+window coming forward. They gather in one stack at a screen edge, like Stage Manager's strip: the
+front card full size, the others peeking out behind it. Your camera gets a circle of its own, for
+screen recordings and talks.
 
 ```sh
-peek list                       # windows and cameras that can be shown, and the panels open now (JSON)
-peek window <query>             # mirror a window: its id, or part of its app name or title
-peek video <file|url>           # play a video
-peek camera [name]              # your camera in a circle; a name picks one, e.g. iPhone
-peek close [pid]                # close one panel, or all of them
+peek list                       # the stack, the camera, and the windows and cameras that can be shown (JSON)
+peek window <query>             # mirror a window on top of the stack: its id, bundle id, app name, or part of a title
+peek video <file|url>           # play a video on top of the stack
+peek front <id>                 # bring a card to the front
+peek order <id>...              # put these cards first, in this order
+peek fan [off]                  # spread the stack out, to show everything at once
+peek camera [name|id]           # your camera in a circle; a name or id picks one, e.g. iPhone
+peek close [id]                 # close a card, the camera (id camera), or everything
 
+peek window Safari --at top-left --size 360
 peek camera --at top-right --size 280
-peek window Safari --at 900,120  # top-left corner, in points from the screen's top-left
 ```
 
-`window`, `video` and `camera` print the panel as JSON and return at once; the panel runs in its
-own process. `--at` is `top-left`, `top`, `top-right`, `bottom-left`, `bottom`, `bottom-right`
-(the default) or `X,Y`; `--size` is the width in points (480 by default; for the camera, its
-diameter, 220).
+Commands print JSON once the card shows, or `{"error": ...}` on stderr. A window is found by its id,
+then its bundle id, then its app's name in any language (`Finder` and `访达` both work), then part of
+the app's name, then part of a title; on-screen and larger windows win ties. One process holds the
+stack and the camera and leaves with the last of them.
+`--at` is `top-left`, `top`, `top-right`, `bottom-left`, `bottom`, `bottom-right` (the default) or
+`X,Y` (the top-left corner, in points from the screen's top-left); `--size` is the front card's
+longer side in points (480 by default; for the camera, its diameter, 220).
 
-In a panel: drag to move, scroll or pinch to resize, right-click > Close. Clicking a mirrored
-window's panel brings that window's app forward; double-clicking the camera hides its ring, Esc
-closes it. A window behind others still shows; a minimized one does not. Panels stay on every
-Space; the camera stays above full-screen apps too, and never takes the focus.
+Hover the stack and it spreads into a column: click a card to bring it to the front, × closes it.
+Piled up, drag the stack to move it, scroll or pinch to resize it. Double-click a window's card to
+bring its app forward, a video's to pause or play. Around the cards, clicks go through to what is
+underneath. The camera: drag to move, scroll or pinch to resize, double-click to hide its ring, Esc closes it.
 
-Mirroring uses ScreenCaptureKit and needs Screen Recording for the terminal app; the camera needs
-Camera, which the first `peek camera` asks for (System Settings > Privacy & Security).
+A window behind others still shows; a minimized one does not. Mirroring uses ScreenCaptureKit and
+needs Screen Recording for the terminal app; the camera needs Camera, which the first
+`peek camera` asks for (System Settings > Privacy & Security).
 
 ## Install
 
