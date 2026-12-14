@@ -1,36 +1,27 @@
 // sessions shot: render the last N turns of a Claude Code session as one tall image with highlighted
 // code, and copy it to the clipboard (it pastes straight into a chat app). Run with ! inside Claude
-// Code, it takes the current session. pandoc turns the markdown into typst, typst typesets it, and
-// the code colors come from themes/<theme>.tmTheme.
+// Code, it takes the current session. pandoc turns the markdown into typst and typst typesets it, in
+// the terminal's colors and font (ghostty.ts).
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 
+import { current, page, tmTheme } from './ghostty.ts'
 import { fail, print } from './out.ts'
 import { projects } from './transcript.ts'
 
 const help = `sessions shot [N] [options]   the last N turns (default 5; 0 for all) as an image
-  -t, --theme NAME     page and code colors (default dawn, or $SESSIONS_SHOT_THEME)
   -w, --width PT       page width in pt (default 400, right for a phone)
   -s, --session ID     session id (a prefix will do) or .jsonl path; default the current session
   -o, --out FILE       also save the PNG here
   -a, --all            keep what Claude said between tool calls (default: each final answer)
-  -l, --list-themes    list the themes
-      --open           open the image in Preview`
+      --open           open the image in Preview
+Colors and the code font are Ghostty's, in the current light or dark appearance (its Claude Light
+without Ghostty)`
 
-// Page colors; code highlighting uses the .tmTheme of the same name
-const themes: Record<string, Record<string, string>> = {
-  dawn: { bg: '#faf4ed', fg: '#575279', muted: '#9893a5', user: '#f2e9e1', code: '#fffaf3', border: '#dfdad9', accent: '#d7827e', link: '#286983' },
-  latte: { bg: '#eff1f5', fg: '#4c4f69', muted: '#8c8fa1', user: '#dce0e8', code: '#e6e9ef', border: '#ccd0da', accent: '#8839ef', link: '#1e66f5' },
-  github: { bg: '#ffffff', fg: '#24292f', muted: '#6e7781', user: '#f3f4f6', code: '#f6f8fa', border: '#d0d7de', accent: '#bc4c00', link: '#0969da' },
-  mocha: { bg: '#1e1e2e', fg: '#cdd6f4', muted: '#7f849c', user: '#313244', code: '#181825', border: '#45475a', accent: '#cba6f7', link: '#89b4fa' },
-  gruvbox: { bg: '#282828', fg: '#ebdbb2', muted: '#928374', user: '#3c3836', code: '#1d2021', border: '#504945', accent: '#fe8019', link: '#83a598' },
-  dracula: { bg: '#282a36', fg: '#f8f8f2', muted: '#6272a4', user: '#44475a', code: '#21222c', border: '#44475a', accent: '#ff79c6', link: '#8be9fd' },
-}
-
-const template = (colors: string, width: number, header: string) => `
+const template = (colors: string, mono: string, width: number, header: string) => `
 #let C = (${colors})
 #set page(width: ${width}pt, height: auto, margin: (x: 16pt, top: 14pt, bottom: 18pt), fill: C.bg)
 #set text(font: ("SF Pro Text", "PingFang SC", "Apple Color Emoji"), size: 10.5pt, fill: C.fg, lang: "zh", region: "cn")
@@ -38,7 +29,7 @@ const template = (colors: string, width: number, header: string) => `
 #set list(indent: 0.4em, body-indent: 0.5em)
 #set enum(indent: 0.4em, body-indent: 0.5em)
 #set raw(theme: "theme.tmTheme")
-#show raw: set text(font: ("JetBrainsMono NFM", "PingFang SC"), size: 8.6pt)
+#show raw: set text(font: ("${mono}", "PingFang SC"), size: 8.6pt)
 #show raw.where(block: true): it => block(width: 100%, fill: C.code, stroke: 0.5pt + C.border,
   inset: (x: 8pt, y: 7pt), radius: 5pt, it)
 #show raw.where(block: false): it => box(fill: C.code, inset: (x: 2.5pt), outset: (y: 2.5pt), radius: 3pt, it)
@@ -194,12 +185,10 @@ export function main(argv: string[]): number {
     args: argv,
     allowPositionals: true,
     options: {
-      theme: { type: 'string', short: 't', default: process.env['SESSIONS_SHOT_THEME'] || 'dawn' },
       width: { type: 'string', short: 'w', default: '400' },
       session: { type: 'string', short: 's' },
       out: { type: 'string', short: 'o' },
       all: { type: 'boolean', short: 'a', default: false },
-      'list-themes': { type: 'boolean', short: 'l', default: false },
       open: { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
     },
@@ -208,12 +197,6 @@ export function main(argv: string[]): number {
     console.error(help)
     return 0
   }
-  if (o['list-themes']) {
-    print(Object.entries(themes).map(([name, c]) => ({ name, dark: parseInt(c['bg']!.slice(1, 3), 16) < 128 })))
-    return 0
-  }
-  const colors = themes[o.theme]
-  if (!colors) return fail(`no theme ${o.theme}; there are ${Object.keys(themes).join(', ')}`)
   const n = Number(positionals[0] ?? 5)
   const width = Number(o.width)
   if (!Number.isInteger(n) || !Number.isInteger(width)) return fail(`N and --width are whole numbers\n${help}`)
@@ -241,14 +224,15 @@ export function main(argv: string[]): number {
     .filter(Boolean)
     .map(escape)
     .join(' · ')
-  const page = Object.entries(colors)
+  const look = current()
+  const colors = Object.entries(page(look))
     .map(([k, v]) => `${k}: rgb("${v}")`)
     .join(', ')
 
   const work = mkdtempSync(path.join(tmpdir(), 'sessions-shot-'))
-  copyFileSync(path.join(import.meta.dirname, 'themes', `${o.theme}.tmTheme`), path.join(work, 'theme.tmTheme'))
+  writeFileSync(path.join(work, 'theme.tmTheme'), tmTheme(look))
   const source = path.join(work, 'main.typ')
-  writeFileSync(source, template(page, width, header) + pandoc.stdout)
+  writeFileSync(source, template(colors, look.font.replaceAll('"', ''), width, header) + pandoc.stdout)
   const png = o.out
     ? path.resolve(o.out.replace(/^~(?=\/)/, homedir()))
     : path.join(work, `shot-${date(now, '', now.getHours(), now.getMinutes(), now.getSeconds())}.png`)
@@ -261,7 +245,7 @@ export function main(argv: string[]): number {
 
   const copy = spawnSync('osascript', ['-e', `set the clipboard to (read (POSIX file "${png}") as «class PNGf»)`], { encoding: 'utf8' })
   if (copy.error || copy.status) return fail(`copying ${png}: ${copy.error?.message ?? copy.stderr}`)
-  print({ copied: png, turns: shown.length, theme: o.theme, session })
+  print({ copied: png, turns: shown.length, font: look.font, session })
   if (o.open) spawnSync('open', [png])
   return 0
 }

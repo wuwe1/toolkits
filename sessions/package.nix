@@ -17,7 +17,7 @@ runCommand "sessions"
     mkdir -p $out/share
     cp -r ${lib.fileset.toSource {
       root = ./.;
-      fileset = lib.fileset.difference (lib.fileset.fileFilter (f: f.hasExt "ts" || f.hasExt "tmTheme") ./.) (lib.fileset.fileFilter (f: lib.hasSuffix ".test.ts" f.name) ./.);
+      fileset = lib.fileset.difference (lib.fileset.fileFilter (f: f.hasExt "ts") ./.) (lib.fileset.fileFilter (f: lib.hasSuffix ".test.ts" f.name) ./.);
     }} $out/share/sessions
     # --suffix: a herdr or claude already on PATH wins, since a herdr client has to match its server
     makeWrapper ${nodejs_24}/bin/node $out/bin/sessions \

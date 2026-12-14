@@ -5,8 +5,8 @@ const usage = `sessions resume                pick a session from any project an
 sessions save                  write down the sessions running outside herdr, so their terminals can close
 sessions restore [--dry-run] [FILE]
                                open the saved sessions (the latest save unless FILE) as herdr workspaces
-sessions shot [N] [options]    the last N turns (default 5) as one tall image, copied to the clipboard;
-                               sessions shot --help lists the options`
+sessions shot [N] [options]    the last N turns (default 5) as one tall image in the terminal's colors,
+                               copied to the clipboard; sessions shot --help lists the options`
 
 const commands: Record<string, () => Promise<{ main: (args: string[]) => Promise<number> | number }>> = {
   resume: () => import('./resume.ts'),
