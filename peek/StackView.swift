@@ -28,7 +28,7 @@ struct StackView: View {
       }
     }
     // room for the edges of the cards behind
-    .padding(stack.bottom ? .top : .bottom, stack.fanned ? 0 : stack.strips)
+    .padding(stack.bottom ? .top : .bottom, stack.fanned ? 0 : strips(stack.cards.count))
     .background { GeometryReader { Color.clear.preference(key: Region.self, value: $0.frame(in: .global)) } }
     .padding(pad)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: corner)
@@ -45,7 +45,7 @@ struct CardView: View {
     let behind = CGFloat(min(index, 3))
     // piled up, every card takes the front card's size, so one tall card behind cannot stretch the pile
     let size = stack.fanned
-      ? fitted(card.aspect, in: stack.columnSide)
+      ? stack.spreadSizes[index]
       : fitted(stack.cards.first?.aspect ?? card.aspect, in: stack.width)
     Live(picture: card.picture)
       .frame(width: size.width, height: size.height)
@@ -55,7 +55,8 @@ struct CardView: View {
         // piled up, the front card carries the whole stack
         if !stack.fanned && index == 0 { Handle(stack: stack, card: card) }
       }
-      .overlay(alignment: .topLeading) {
+      // × at the top corner on the screen edge's side, the grip at the corner facing into the screen
+      .overlay(alignment: stack.right ? .topTrailing : .topLeading) {
         if card.hovering && (stack.fanned || index == 0) {
           Button { stack.close(card) } label: {
             Image(systemName: "xmark")
@@ -67,6 +68,9 @@ struct CardView: View {
           .buttonStyle(.plain)
           .padding(8)
         }
+      }
+      .overlay(alignment: Alignment(horizontal: stack.right ? .leading : .trailing, vertical: stack.bottom ? .top : .bottom)) {
+        if card.hovering && index == 0 { Grip(stack: stack) }
       }
       .scaleEffect(stack.fanned ? 1 : 1 - shrink * behind, anchor: stack.bottom ? .top : .bottom)
       .offset(y: stack.fanned ? 0 : (stack.bottom ? -8 : 8) * behind)
@@ -94,6 +98,8 @@ struct Live: NSViewRepresentable {
       root.masksToBounds = true
       layer = root  // layer-hosting: the view draws nothing of its own
       wantsLayer = true
+      // AppKit sets masksToBounds from this (false by default since macOS 14), over the layer's own
+      clipsToBounds = true
     }
 
     required init?(coder: NSCoder) { nil }
@@ -114,6 +120,43 @@ struct Live: NSViewRepresentable {
     guard picture.superlayer !== view.root else { return }
     picture.frame = view.root.bounds
     view.root.addSublayer(picture)
+  }
+}
+
+// Drag to resize the stack, its front card's shape kept and its outer corner in place
+struct Grip: View {
+  let stack: Stack
+
+  var body: some View {
+    // the inner corner is top-left or bottom-right: one diagonal; otherwise the other
+    let diagonal = stack.right == stack.bottom
+    Image(systemName: diagonal ? "arrow.up.left.and.arrow.down.right" : "arrow.up.right.and.arrow.down.left")
+      .font(.system(size: 10, weight: .bold))
+      .foregroundStyle(.white)
+      .frame(width: 22, height: 22)
+      .background(.black.opacity(0.6), in: Circle())
+      .padding(8)
+      .contentShape(Rectangle())
+      .modifier(ResizeCursor(top: stack.bottom, leading: stack.right))
+      .gesture(
+        DragGesture(minimumDistance: 1)
+          .onChanged { _ in stack.resize() }
+          .onEnded { _ in stack.endResize() })
+  }
+}
+
+// The system's resize cursor; macOS 14 has no public one for a corner
+struct ResizeCursor: ViewModifier {
+  let top: Bool, leading: Bool
+
+  func body(content: Content) -> some View {
+    if #available(macOS 15, *) {
+      let position: FrameResizePosition =
+        top ? (leading ? .topLeading : .topTrailing) : (leading ? .bottomLeading : .bottomTrailing)
+      content.pointerStyle(.frameResize(position: position))
+    } else {
+      content
+    }
   }
 }
 

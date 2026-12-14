@@ -1,10 +1,12 @@
-// peek: keep windows and videos in view, above everything, while something else has the screen;
+// peek: keep windows, videos, files and terminal panes in view, above everything, while something else has the screen;
 // made for agents, which drive a browser behind other windows. They gather in one stack at a screen
 // edge, like Stage Manager's strip: the front card full size, the rest peeking out behind it.
 //
 //   peek list                     the stack, front first, the camera, and what can be shown (JSON)
 //   peek window <query>           mirror a window on top of the stack: its id, bundle id, app name, or part of a title
 //   peek video <file|url>         play a video on top of the stack
+//   peek file <path>              a file as Quick Look shows it, shown again when it changes
+//   peek pane <herdr-pane>        a herdr pane's screen, live, in the terminal's font and colors
 //   peek front <id>               bring a card to the front
 //   peek order <id>...            put these cards first, in this order
 //   peek fan [off]                spread the stack out until the pointer has come and gone
@@ -20,8 +22,9 @@
 // stack and the camera and leaves with the last of them. Hover the stack to spread it into a
 // column: click a card to bring it front, × closes it. Drag the piled-up stack to move it; scroll
 // or pinch on it to resize. Double-click a window's card to bring its app forward, a video's to
-// pause or play. A window behind others still shows; a minimized one does not. Mirroring needs
-// Screen Recording for the terminal, the camera needs Camera.
+// pause or play, a file's to open it, a pane's to go to it in herdr. A window behind others still
+// shows; a minimized one does not. Mirroring needs Screen Recording for the terminal, the camera
+// needs Camera.
 import AVFoundation
 import AppKit
 
@@ -98,9 +101,9 @@ func answer(_ reply: Reply?, _ show: (Reply) -> Void) -> Int32 {
 
 let screenRecording = "give the terminal app Screen Recording in System Settings > Privacy & Security"
 let usage = """
-  usage: peek list | window <id|app|title> | video <file|url> | front <id> | order <id>... | fan [off]
-              | camera [name|id] | close [id]
-         window, video and camera take --at top-left|top|top-right|bottom-left|bottom|bottom-right|X,Y and --size N
+  usage: peek list | window <id|app|title> | video <file|url> | file <path> | pane <herdr-pane>
+              | front <id> | order <id>... | fan [off] | camera [name|id] | close [id]
+         window, video, file, pane and camera take --at top-left|top|top-right|bottom-left|bottom|bottom-right|X,Y and --size N
   """
 
 struct Listing: Encodable {
@@ -128,6 +131,13 @@ func run(_ command: Command, _ placement: Placement) -> Int32 {
     guard let url else { return fail("'\(arg)' is not a file or URL") }
     if url.isFileURL && !FileManager.default.fileExists(atPath: url.path) { return fail("no such file: \(url.path)") }
     return answer(ask(.add(CardInfo(kind: "video", url: url.absoluteString), placement), start: true)) { output($0.card) }
+  case .file(let arg):
+    let path = URL(fileURLWithPath: (arg as NSString).expandingTildeInPath).standardizedFileURL.path
+    guard FileManager.default.fileExists(atPath: path) else { return fail("no such file: \(path)") }
+    let card = CardInfo(kind: "file", path: path, title: (path as NSString).lastPathComponent)
+    return answer(ask(.add(card, placement), start: true)) { output($0.card) }
+  case .pane(let id):
+    return answer(ask(.add(CardInfo(kind: "pane", pane: id), placement), start: true)) { output($0.card) }
   case .front(let id):
     return answer(ask(.front(id))) { output(["stack": $0.stack ?? []]) }
   case .order(let ids):

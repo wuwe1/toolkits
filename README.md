@@ -7,6 +7,6 @@ Small tools, each in its own directory. One flake builds them all:
 
 - [gh-attachment](gh-attachment): upload images or videos as GitHub user attachments and print their URLs, with gh's token
 - [ghostty-theme-picker](ghostty-theme-picker): pick Ghostty's light and dark theme, and see it at once (macOS)
-- [peek](peek): keep a window, a video or the camera in a small panel above everything (macOS)
+- [peek](peek): keep windows, videos, files, herdr panes or the camera in a small stack above everything (macOS)
 - [quicklook](quicklook): Finder's Quick Look panel from the terminal (macOS)
 - [sessions](sessions): Claude Code sessions across projects and terminals: resume, save and restore into herdr, render as an image

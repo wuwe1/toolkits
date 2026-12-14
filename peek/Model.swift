@@ -1,6 +1,6 @@
 // What needs neither a screen nor a running app, so tests can run it: the command line, how a query
-// picks a window, where things go, how hard each card works, and what the command and the stack
-// say to each other.
+// picks a window, where things go, how hard each card works, what the command and the stack say to
+// each other, and how a terminal's screen reads.
 import CoreGraphics
 import Foundation
 
@@ -15,6 +15,8 @@ enum Command: Equatable, Sendable {
   case list
   case window(String)
   case video(String)
+  case file(String)
+  case pane(String)
   case front(String)
   case order([String])
   case fan(Bool)
@@ -62,6 +64,8 @@ func parse(_ all: [String]) -> Result<(Command, Placement), ParseError> {
     case ("list", 1): .list
     case ("window", 2): .window(args[1])
     case ("video", 2): .video(args[1])
+    case ("file", 2): .file(args[1])
+    case ("pane", 2): .pane(args[1])
     case ("front", 2): .front(args[1])
     case ("order", 2...): .order(Array(args.dropFirst()))
     case ("fan", 1): .fan(true)
@@ -133,6 +137,39 @@ func fitted(_ aspect: CGSize, inside box: CGSize) -> CGSize {
   return CGSize(width: aspect.width * scale, height: aspect.height * scale)
 }
 
+// The stack's width: the front card's longer side, in points
+func clampWidth(_ width: CGFloat) -> CGFloat { min(max(width, 80), 1600) }
+
+// Dragging the front card's inner corner (the one facing into the screen) by `drag`, y counting
+// down: the card follows the pointer with its shape kept and its outer corner where it was
+func resized(_ width: CGFloat, aspect: CGSize, by drag: CGSize, right: Bool, bottom: Bool) -> CGFloat {
+  let card = fitted(aspect, in: width)
+  let dx = right ? -drag.width : drag.width
+  let dy = bottom ? -drag.height : drag.height
+  // the axis the pointer moved further along, for the card's size, leads
+  let sx = (card.width + dx) / card.width, sy = (card.height + dy) / card.height
+  return clampWidth(width * (abs(sx - 1) >= abs(sy - 1) ? sx : sy))
+}
+
+// Piled up, how far the edges of the cards behind the front one show
+func strips(_ count: Int) -> CGFloat { 8 * CGFloat(min(max(count - 1, 0), 3)) }
+
+// Spread out, card by card from the front: the front card keeps its piled-up size (and, laid out
+// from the same corner, its place), so the × under the pointer stays put; the others line up
+// beyond it, as large as the room left allows. The spread-out cards then cover every point the
+// piled-up ones did, so a pointer that spread them cannot find itself outside and pile them up.
+func spread(_ aspects: [CGSize], width: CGFloat, room: CGSize, gap: CGFloat) -> [CGSize] {
+  guard let first = aspects.first else { return [] }
+  let front = fitted(first, in: width)
+  let rest = aspects.dropFirst()
+  let side = min(width * 0.75, room.width)
+  let left = room.height - front.height - gap * CGFloat(rest.count)
+  let total = rest.reduce(0) { $0 + fitted($1, in: side).height }
+  // heights grow with the side, so one factor fits them all; never smaller than a strip to click
+  let fit = total > left ? max(side * left / total, max(strips(aspects.count), 24) + 1) : side
+  return [front] + rest.map { fitted($0, in: fit) }
+}
+
 // Where something of `size` goes on a screen. X,Y counts from the screen's top-left; AppKit counts
 // y up from the bottom.
 func place(_ at: String, _ size: CGSize, screen: CGRect, visible area: CGRect) -> CGRect {
@@ -180,12 +217,257 @@ func pixels(_ size: CGSize, scale: CGFloat) -> (width: Int, height: Int) {
   (max(Int((size.width * scale).rounded(.up)), 2), max(Int((size.height * scale).rounded(.up)), 2))
 }
 
+// MARK: The terminal's look: Ghostty's colors and font
+
+struct RGB: Equatable, Sendable, CustomStringConvertible {
+  var r: UInt8, g: UInt8, b: UInt8
+  var description: String { String(format: "#%02x%02x%02x", r, g, b) }
+}
+
+extension RGB {
+  init?(hex: String) {
+    let digits = hex.hasPrefix("#") ? hex.dropFirst() : Substring(hex)
+    guard digits.count == 6, let v = UInt32(digits, radix: 16) else { return nil }
+    self.init(r: UInt8(v >> 16 & 0xff), g: UInt8(v >> 8 & 0xff), b: UInt8(v & 0xff))
+  }
+}
+
+struct Look: Equatable, Sendable {
+  var background: RGB
+  var foreground: RGB
+  var palette: [RGB]  // the 16 terminal colors
+  var font: String
+  var theme: String?
+}
+
+// Without Ghostty: its Claude Light theme, as sessions shot falls back to
+let fallbackLook = Look(
+  background: RGB(hex: "#faf9f5")!, foreground: RGB(hex: "#141413")!,
+  palette: [
+    "#0a0a0a", "#a84b3a", "#2e7c4c", "#8a6220", "#184e95", "#882b4d", "#066049", "#b6b5aa",
+    "#51504d", "#e34a4a", "#639900", "#b87700", "#3886e5", "#d55382", "#199f70", "#e2e1da",
+  ].map { RGB(hex: $0)! },
+  font: "Menlo")
+
+// Lines of `key = value`, as in Ghostty's config, its theme files and `ghostty +show-config`. The
+// first font-family is the one asked for; the rest are fallbacks.
+func parseLook(_ text: String, into base: Look = fallbackLook) -> Look {
+  var look = base
+  var font: String?
+  for line in text.split(whereSeparator: \.isNewline) {
+    guard let eq = line.firstIndex(of: "=") else { continue }
+    let key = line[..<eq].trimmingCharacters(in: .whitespaces)
+    let value = line[line.index(after: eq)...].trimmingCharacters(in: .whitespaces)
+    switch key {
+    case "background": if let c = RGB(hex: value) { look.background = c }
+    case "foreground": if let c = RGB(hex: value) { look.foreground = c }
+    case "palette":
+      let parts = value.split(separator: "=", maxSplits: 1)
+      if parts.count == 2, let n = Int(parts[0]), (0..<16).contains(n), let c = RGB(hex: String(parts[1])) { look.palette[n] = c }
+    case "font-family" where font == nil && !value.isEmpty:
+      font = value.trimmingCharacters(in: CharacterSet(charactersIn: "\""))
+      look.font = font!
+    case "theme": look.theme = value
+    default: break
+    }
+  }
+  return look
+}
+
+// `theme = light:A,dark:B` names one theme per appearance; a plain name is both
+func themeFor(_ theme: String, dark: Bool) -> String {
+  var parts: [String: String] = [:]
+  for part in theme.split(separator: ",") {
+    let p = part.trimmingCharacters(in: .whitespaces)
+    for mode in ["light", "dark"] where p.hasPrefix(mode + ":") {
+      parts[mode] = p.dropFirst(mode.count + 1).trimmingCharacters(in: .whitespaces)
+    }
+  }
+  return parts[dark ? "dark" : "light"] ?? theme.trimmingCharacters(in: .whitespaces)
+}
+
+// MARK: A terminal's screen, as `herdr pane read --format ansi` prints it
+
+enum TermColor: Equatable, Sendable {
+  case index(Int)  // 0-15 the terminal's colors, 16-255 xterm's cube and grays
+  case rgb(RGB)
+}
+
+struct Style: Equatable, Sendable {
+  var fg: TermColor?
+  var bg: TermColor?
+  var bold = false, dim = false, italic = false, underline = false, reverse = false
+}
+
+// Text in one style, from a column on
+struct Span: Equatable, Sendable {
+  var text: String
+  var style: Style
+  var column: Int
+}
+
+// How many cells a character takes, as a terminal counts: CJK and emoji two, marks none
+func cells(_ c: Character) -> Int {
+  let scalars = c.unicodeScalars
+  guard let first = scalars.first else { return 0 }
+  if scalars.contains(where: { $0.value == 0xFE0F }) || first.properties.isEmojiPresentation { return 2 }
+  switch first.properties.generalCategory {
+  case .nonspacingMark, .enclosingMark, .format: return 0
+  default: break
+  }
+  let v = first.value
+  let wide: [ClosedRange<UInt32>] = [
+    0x1100...0x115F, 0x2E80...0x303E, 0x3041...0x33FF, 0x3400...0x4DBF, 0x4E00...0x9FFF, 0xA000...0xA4CF,
+    0xAC00...0xD7A3, 0xF900...0xFAFF, 0xFE30...0xFE4F, 0xFF00...0xFF60, 0xFFE0...0xFFE6,
+    0x1F300...0x1F64F, 0x1F900...0x1F9FF, 0x20000...0x3FFFD,
+  ]
+  return wide.contains { $0.contains(v) } ? 2 : 1
+}
+
+// Rows of spans. SGR sets the style (16, 256 and true colors; bold, dim, italic, underline,
+// reverse); every other escape, OSC included, is dropped.
+func parseScreen(_ text: String) -> [[Span]] {
+  var rows: [[Span]] = [[]]
+  var style = Style()
+  var column = 0
+  var run = "", runColumn = 0
+  func flush() {
+    if !run.isEmpty { rows[rows.count - 1].append(Span(text: run, style: style, column: runColumn)) }
+    run = ""
+  }
+  var chars = text[...]
+  while let c = chars.popFirst() {
+    switch c {
+    case "\u{1B}":
+      guard let kind = chars.popFirst() else { break }
+      if kind == "[" {
+        var params = ""
+        while let p = chars.popFirst() {
+          guard let a = p.asciiValue, !(0x40...0x7E).contains(a) else {
+            if p == "m" {
+              flush()
+              apply(params, to: &style)
+            }
+            break
+          }
+          params.append(p)
+        }
+      } else if kind == "]" {
+        // OSC: up to BEL or ESC \\
+        while let p = chars.popFirst() {
+          if p == "\u{07}" { break }
+          if p == "\u{1B}" {
+            if chars.first == "\\" { chars.removeFirst() }
+            break
+          }
+        }
+      }
+    case "\n", "\r\n":
+      flush()
+      rows.append([])
+      column = 0
+    case "\t":
+      flush()
+      column = (column / 8 + 1) * 8
+    default:
+      if let a = c.asciiValue, a < 0x20 || a == 0x7F { continue }
+      if run.isEmpty { runColumn = column }
+      run.append(c)
+      column += cells(c)
+    }
+  }
+  flush()
+  if rows.count > 1 && rows[rows.count - 1].isEmpty { rows.removeLast() }  // the line ending the last row
+  return rows
+}
+
+func apply(_ params: String, to style: inout Style) {
+  // ; and : both separate: 38:5:n is 38;5;n
+  let p = params.split(separator: ";", omittingEmptySubsequences: false).flatMap { $0.split(separator: ":", omittingEmptySubsequences: false) }.map { Int($0) }
+  if p.isEmpty || p == [nil] {
+    style = Style()
+    return
+  }
+  var i = 0
+  func color() -> TermColor? {
+    // after 38 or 48: 5;n or 2;r;g;b (or 2::r:g:b, with an empty color space)
+    guard i + 1 < p.count else { return nil }
+    if p[i + 1] == 5, i + 2 < p.count, let n = p[i + 2] {
+      i += 2
+      return .index(max(0, min(n, 255)))
+    }
+    if p[i + 1] == 2 {
+      var j = i + 2
+      if j < p.count, p[j] == nil, p.count - j >= 4 { j += 1 }
+      guard j + 2 < p.count, let r = p[j], let g = p[j + 1], let b = p[j + 2] else { return nil }
+      i = j + 2
+      return .rgb(RGB(r: UInt8(clamping: r), g: UInt8(clamping: g), b: UInt8(clamping: b)))
+    }
+    return nil
+  }
+  while i < p.count {
+    switch p[i] ?? 0 {
+    case 0: style = Style()
+    case 1: style.bold = true
+    case 2: style.dim = true
+    case 3: style.italic = true
+    case 4: style.underline = true
+    case 7: style.reverse = true
+    case 22: style.bold = false; style.dim = false
+    case 23: style.italic = false
+    case 24: style.underline = false
+    case 27: style.reverse = false
+    case let n where (30...37).contains(n): style.fg = .index(n - 30)
+    case let n where (90...97).contains(n): style.fg = .index(n - 90 + 8)
+    case 38: style.fg = color() ?? style.fg
+    case 39: style.fg = nil
+    case let n where (40...47).contains(n): style.bg = .index(n - 40)
+    case let n where (100...107).contains(n): style.bg = .index(n - 100 + 8)
+    case 48: style.bg = color() ?? style.bg
+    case 49: style.bg = nil
+    default: break
+    }
+    i += 1
+  }
+}
+
+func resolve(_ color: TermColor, _ look: Look) -> RGB {
+  switch color {
+  case .rgb(let c): return c
+  case .index(let n) where n < 16: return look.palette[n]
+  case .index(let n) where n < 232:
+    let levels: [UInt8] = [0, 95, 135, 175, 215, 255]
+    let m = n - 16
+    return RGB(r: levels[m / 36], g: levels[m / 6 % 6], b: levels[m % 6])
+  case .index(let n):
+    let v = UInt8(8 + 10 * (n - 232))
+    return RGB(r: v, g: v, b: v)
+  }
+}
+
+// What a style paints: its text color, at full or half strength, and a background, if any
+struct Ink: Equatable, Sendable {
+  var fg: RGB
+  var bg: RGB?
+  var alpha: Double
+}
+
+func ink(_ style: Style, _ look: Look) -> Ink {
+  var fg = style.fg.map { resolve($0, look) } ?? look.foreground
+  var bg = style.bg.map { resolve($0, look) }
+  if style.reverse { (fg, bg) = (bg ?? look.background, fg) }
+  return Ink(fg: fg, bg: bg, alpha: style.dim ? 0.5 : 1)
+}
+
 // MARK: What the command and the stack say: one line of JSON each way
 
 struct CardInfo: Codable, Equatable, Sendable {
   var id: String?
-  var kind: String  // window, video, camera
+  var kind: String  // window, video, file, pane, camera
   var window: UInt32?
+  var path: String?
+  var pane: String?
+  var agent: String?
   var app: String?
   var bundleId: String?
   var title: String?

@@ -22,6 +22,9 @@ expect(command("fan on"), nil, "fan takes only off")
 expect(command("close"), .close(nil), "close everything")
 expect(command("camera FaceTime"), .camera("FaceTime"), "a camera by name")
 expect(command("window"), nil, "window needs a query")
+expect(command("file a.png"), .file("a.png"), "a file")
+expect(command("pane w1:p2"), .pane("w1:p2"), "a herdr pane")
+expect(command("pane"), nil, "pane needs an id")
 if case .success(let (c, p)) = parsed("window --at top-left Chrome --size 320") {
   expect(c, .window("Chrome"), "options go anywhere")
   expect(p, Placement(at: "top-left", size: 320), "--at and --size")
@@ -76,6 +79,80 @@ let reply = Reply(card: CardInfo(id: "c1", kind: "video", url: "https://a/b"))
 expect(decode(Reply.self, encode(reply)), reply, "a reply survives the socket")
 expect(String(decoding: encode(CardInfo(id: "c1", kind: "video", url: "https://a/b")), as: UTF8.self), #"{"id":"c1","kind":"video","url":"https://a/b"}"#, "unset fields are left out, slashes as they are")
 expect(String(decoding: encode(finder), as: UTF8.self).contains("names"), false, "a window's other names are not printed")
+
+// Spread out
+let wide = CGSize(width: 16, height: 9), tall = CGSize(width: 9, height: 16)
+for (aspects, room) in [
+  ([wide, wide, tall], CGSize(width: 1400, height: 860)),
+  ([tall, wide], CGSize(width: 1400, height: 860)),
+  ([wide, tall, tall, tall, wide, wide], CGSize(width: 1400, height: 500)),
+  ([wide], CGSize(width: 1400, height: 860)),
+] {
+  let sizes = spread(aspects, width: 480, room: room, gap: 10)
+  let piled = fitted(aspects[0], in: 480)
+  expect(sizes[0], piled, "the front card keeps its piled-up size")
+  let box = CGSize(width: sizes.map(\.width).max()!, height: sizes.map(\.height).reduce(0, +) + 10 * CGFloat(sizes.count - 1))
+  expect(box.width >= piled.width && box.height >= piled.height + strips(aspects.count), true, "spread out covers piled up: \(aspects.count) cards")
+  if aspects.count < 6 { expect(box.height <= room.height, true, "fits the room: \(aspects.count) cards") }
+}
+
+// Dragging the front card's inner corner
+expect(resized(480, aspect: wide, by: CGSize(width: -48, height: 0), right: true, bottom: true), 528, "stack at bottom-right: left grows it")
+expect(resized(480, aspect: wide, by: CGSize(width: 48, height: 0), right: true, bottom: true), 432, "and right shrinks it")
+expect(resized(480, aspect: wide, by: CGSize(width: 0, height: -27), right: true, bottom: true), 528, "up grows it, the shape kept")
+expect(resized(480, aspect: wide, by: CGSize(width: 48, height: 27), right: false, bottom: false), 528, "stack at top-left: down-right grows it")
+expect(resized(480, aspect: wide, by: CGSize(width: 2000, height: 0), right: true, bottom: true), 80, "never smaller than 80")
+expect(resized(480, aspect: tall, by: CGSize(width: -5000, height: 0), right: true, bottom: true), 1600, "never larger than 1600")
+
+// The terminal's look
+let shown = """
+  font-family = "Ioskeley Mono Term"
+  font-family = Symbols Nerd Font
+  background = #faf9f5
+  foreground = 141413
+  palette = 1=#a84b3a
+  palette = 15=#e2e1da
+  palette = 16=#ffffff
+  theme = light:Claude Light,dark:Claude Dark
+  """
+let look = parseLook(shown, into: Look(background: RGB(r: 0, g: 0, b: 0), foreground: RGB(r: 255, g: 255, b: 255), palette: Array(repeating: RGB(r: 1, g: 1, b: 1), count: 16), font: "Menlo"))
+expect(look.font, "Ioskeley Mono Term", "the first font-family, unquoted")
+expect(look.background, RGB(r: 0xfa, g: 0xf9, b: 0xf5), "background")
+expect(look.foreground, RGB(r: 0x14, g: 0x14, b: 0x13), "a color without #")
+expect(look.palette[1], RGB(r: 0xa8, g: 0x4b, b: 0x3a), "palette 1")
+expect(look.palette[15], RGB(r: 0xe2, g: 0xe1, b: 0xda), "palette 15")
+expect(look.palette[2], RGB(r: 1, g: 1, b: 1), "a slot not named keeps the base's")
+expect(look.theme, "light:Claude Light,dark:Claude Dark", "theme")
+expect(themeFor("light:Claude Light,dark:Claude Dark", dark: true), "Claude Dark", "the dark half")
+expect(themeFor("light:Claude Light,dark:Claude Dark", dark: false), "Claude Light", "the light half")
+expect(themeFor("Dracula", dark: true), "Dracula", "one theme for both")
+
+// A terminal's screen
+let esc = "\u{1B}"
+let rows = parseScreen("\r\nab\(esc)[1;38;5;7mcd\(esc)[0m e\r\n\(esc)[48;2;1;2;3m中x\(esc)]0;title\u{07}y\r\n")
+expect(rows.count, 3, "rows, the last line ending adds none")
+expect(rows[0], [], "an empty row")
+expect(rows[1], [
+  Span(text: "ab", style: Style(), column: 0),
+  Span(text: "cd", style: Style(fg: .index(7), bold: true), column: 2),
+  Span(text: " e", style: Style(), column: 4),
+], "bold and a 256 color, then reset")
+expect(rows[2], [Span(text: "中xy", style: Style(bg: .rgb(RGB(r: 1, g: 2, b: 3))), column: 0)], "true color; OSC dropped")
+expect(parseScreen("中x\(esc)[31my")[0].last?.column, 3, "a CJK character takes two columns")
+expect(parseScreen("\(esc)[38:2::10:20:30mz")[0].first?.style.fg, .rgb(RGB(r: 10, g: 20, b: 30)), "colons, with an empty color space")
+expect(parseScreen("\(esc)[2;3;4;7;91;104mz\(esc)[22;23;24;27;39;49mw")[0].map(\.style), [
+  Style(fg: .index(9), bg: .index(12), dim: true, italic: true, underline: true, reverse: true), Style(),
+], "every attribute on, then each off")
+expect(parseScreen("a\(esc)[2Kb\tc")[0], [Span(text: "ab", style: Style(), column: 0), Span(text: "c", style: Style(), column: 8)], "other escapes dropped; a tab")
+expect(cells("a"), 1, "a letter")
+expect(cells("界"), 2, "CJK")
+expect(cells("✳️"), 2, "an emoji")
+expect(cells("—"), 1, "an ambiguous dash is narrow")
+expect(resolve(.index(1), fallbackLook), fallbackLook.palette[1], "the terminal's own red")
+expect(resolve(.index(196), fallbackLook), RGB(r: 255, g: 0, b: 0), "the cube")
+expect(resolve(.index(244), fallbackLook), RGB(r: 128, g: 128, b: 128), "the grays")
+expect(ink(Style(reverse: true), fallbackLook), Ink(fg: fallbackLook.background, bg: fallbackLook.foreground, alpha: 1), "reverse with default colors")
+expect(ink(Style(fg: .index(2), dim: true), fallbackLook).alpha, 0.5, "dim")
 
 print(failures == 0 ? "✓ all passed" : "\(failures) failed")
 exit(failures == 0 ? 0 : 1)

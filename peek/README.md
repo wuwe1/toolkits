@@ -1,6 +1,6 @@
 # peek
 
-Keep windows and videos in view, above everything, while something else has the screen. Made for
+Keep windows, videos, files and terminal panes in view, above everything, while something else has the screen. Made for
 agents, which drive a browser behind other windows: the person sees what the agent sees without the
 window coming forward. They gather in one stack at a screen edge, like Stage Manager's strip: the
 front card full size, the others peeking out behind it. Your camera gets a circle of its own, for
@@ -10,6 +10,8 @@ screen recordings and talks.
 peek list                       # the stack, the camera, and the windows and cameras that can be shown (JSON)
 peek window <query>             # mirror a window on top of the stack: its id, bundle id, app name, or part of a title
 peek video <file|url>           # play a video on top of the stack
+peek file <path>                # a file as Quick Look shows it (image, PDF, Markdown, ...), shown again when it changes
+peek pane <herdr-pane>          # a herdr pane's screen, live, in Ghostty's font and colors (ids from herdr pane list)
 peek front <id>                 # bring a card to the front
 peek order <id>...              # put these cards first, in this order
 peek fan [off]                  # spread the stack out, to show everything at once
@@ -28,12 +30,16 @@ stack and the camera and leaves with the last of them.
 `X,Y` (the top-left corner, in points from the screen's top-left); `--size` is the front card's
 longer side in points (480 by default; for the camera, its diameter, 220).
 
-Hover the stack and it spreads into a column: click a card to bring it to the front, × closes it.
-Piled up, drag the stack to move it, scroll or pinch to resize it. Double-click a window's card to
-bring its app forward, a video's to pause or play. Around the cards, clicks go through to what is
+Hover the stack and it spreads into a column; the front card stays where it is, the others line
+up beyond it. Click a card to bring it to the front, × closes it.
+Piled up, drag the stack to move it; scroll, pinch or drag the grip at its inner corner to resize it. Double-click a window's card to
+bring its app forward, a video's to pause or play, a file's to open it, a pane's to go to it in
+herdr. Around the cards, clicks go through to what is
 underneath. The camera: drag to move, scroll or pinch to resize, double-click to hide its ring, Esc closes it.
 
-A window behind others still shows; a minimized one does not. Mirroring uses ScreenCaptureKit and
+A pane card reads `herdr pane read` four times a second while it is in front or spread out, every
+two seconds as an edge behind, not at all when hidden; it closes when herdr no longer knows the
+pane. A window behind others still shows; a minimized one does not. Mirroring uses ScreenCaptureKit and
 needs Screen Recording for the terminal app; the camera needs Camera, which the first
 `peek camera` asks for (System Settings > Privacy & Security).
 
