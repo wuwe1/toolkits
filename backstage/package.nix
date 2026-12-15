@@ -8,9 +8,10 @@ stdenv.mkDerivation {
   src = lib.fileset.toSource {
     root = ./.;
     fileset = lib.fileset.unions [
-      # the tests are flake.nix's check, not part of the app
-      (lib.fileset.difference (lib.fileset.fileFilter (f: f.hasExt "swift") ./.) ./Tests)
+      # the tests are flake.nix's check and the icon is drawn ahead (Icon/make-icon.sh), not part of the app
+      (lib.fileset.difference (lib.fileset.fileFilter (f: f.hasExt "swift") ./.) (lib.fileset.unions [ ./Tests ./Icon/make-icon.swift ]))
       ./Info.plist
+      ./Icon/AppIcon.icns
     ];
   };
   nativeBuildInputs = [ swift ];
@@ -22,6 +23,7 @@ stdenv.mkDerivation {
     app=$out/Applications/Backstage.app/Contents
     install -Dm755 backstage $app/MacOS/backstage
     install -Dm644 Info.plist $app/Info.plist
+    install -Dm644 Icon/AppIcon.icns $app/Resources/AppIcon.icns
     mkdir -p $out/bin
     printf '#!/bin/sh\nexec /usr/bin/open "%s" --args "$@"\n' "$out/Applications/Backstage.app" > $out/bin/backstage
     chmod +x $out/bin/backstage
