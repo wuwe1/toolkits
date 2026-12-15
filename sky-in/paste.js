@@ -70,6 +70,15 @@ function restorePasteboard(pb, saved) {
   pb.writeObjects($(items))
 }
 
+// Check every 0.2 s until ok() or the time is up; Skydive can take over a second to show a paste
+function waitFor(ok, seconds) {
+  for (let t = 0; t < seconds; t += 0.2) {
+    if (ok()) return true
+    delay(0.2)
+  }
+  return ok()
+}
+
 function send(message) {
   const c = composer()
   if (c.error) return c
@@ -90,16 +99,19 @@ function send(message) {
     }
     if (!focused(area)) return { error: "could not focus Skydive's composer; nothing was typed" }
     se.keystroke('v', { using: 'command down' })
-    delay(0.6)
-    if (text(area) === '') return { error: 'the paste did not reach the composer' }
+    const pasted = Date.now()
+    // A fixed 0.6 s wait gave up on pastes that arrived later and left them unsent (2026-12-15),
+    // so wait for the text; the clipboard is restored only after, or Skydive may paste the old one
+    if (!waitFor(() => text(area) !== '', 3)) return { error: 'the paste did not reach the composer within 3 s' }
+    const pasteSeconds = (Date.now() - pasted) / 1000
     if (!focused(area)) return { error: 'the focus moved before sending; the text is left in the composer' }
     se.keyCode(36) // Return
-    delay(1.2)
+    const sent = waitFor(() => text(composer().area || area) === '' || blocked(win), 3)
     if (blocked(win)) {
       return { error: `Skydive refused the message as too long (${Array.from(message).length} characters): it is left in the composer; clear it and run again with a lower --limit`, tooLong: true }
     }
-    if (text(composer().area || area) !== '') return { error: 'Return did not send: the text is left in the composer' }
-    return { sent: true }
+    if (!sent) return { error: 'Return did not send within 3 s: the text is left in the composer' }
+    return { sent: true, pasteSeconds }
   } finally {
     restorePasteboard(pb, saved)
     if (front && front.name() !== 'Skydive') {

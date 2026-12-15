@@ -53,16 +53,19 @@ try {
 
 const paste = path.join(import.meta.dirname, 'paste.js')
 const dir = mkdtempSync(path.join(tmpdir(), 'sky-in-'))
+// How long Skydive took to show the slowest paste, to tell whether paste.js waits long enough
+let slowestPaste = 0
 try {
   for (const [i, m] of all.entries()) {
     const file = path.join(dir, 'message.txt')
     writeFileSync(file, m)
     const out = JSON.parse(execFileSync('/usr/bin/osascript', ['-l', 'JavaScript', paste, file], { encoding: 'utf8' }))
     if (out.error) fail(i === 0 ? out.error : `${out.error} (after ${i} of ${all.length} messages were sent)`)
+    slowestPaste = Math.max(slowestPaste, out.pasteSeconds ?? 0)
     // Let Skydive take one message before the next arrives
     if (i < all.length - 1) execFileSync('/bin/sleep', ['1.5'])
   }
 } finally {
   rmSync(dir, { recursive: true, force: true })
 }
-process.stdout.write(JSON.stringify({ sent: all.length }) + '\n')
+process.stdout.write(JSON.stringify({ sent: all.length, slowestPasteSeconds: slowestPaste }) + '\n')
