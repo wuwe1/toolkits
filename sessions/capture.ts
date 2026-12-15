@@ -4,6 +4,9 @@
 // happened to each file; anything else (an index, a viewer) is rebuilt from the two.
 //
 //   <archive>/blobs/ab/cdef…    content-addressed by sha256, never changed or removed
+//   <archive>/heartbeat/<machine>
+//                              rewritten at the end of every run that finished, so its age says
+//                              how long capture has not worked, whatever stopped it
 //   <archive>/log/<machine>.ndjson
 //                              one line per change: added, appended (only the new bytes are
 //                              stored), rewritten, touched or removed; one file per machine, so
@@ -81,6 +84,10 @@ const key = (agent: string, file: string) => `${agent}\0${file}`
 
 export function logFile(archive: string, machine: string): string {
   return path.join(archive, 'log', `${machine}.ndjson`)
+}
+
+export function heartbeatFile(archive: string, machine: string): string {
+  return path.join(archive, 'heartbeat', machine)
 }
 
 export function readLog(archive: string, machine: string): Event[] {
@@ -240,6 +247,8 @@ export function capture(archive: string, machine: string, from: Source[], now = 
       if (agent === source.agent && !seen.has(file)) record({ agent, path: file, op: 'removed' })
     }
   }
+  mkdirSync(path.join(archive, 'heartbeat'), { recursive: true, mode: 0o700 })
+  writeFileSync(heartbeatFile(archive, machine), now().toISOString() + '\n', { mode: 0o600 })
   return summary
 }
 

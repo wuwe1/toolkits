@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { blobPath, capture, check, pieces, readLog, type Source } from './capture.ts'
+import { blobPath, capture, check, heartbeatFile, pieces, readLog, type Source } from './capture.ts'
 
 function setup() {
   const dir = mkdtempSync(path.join(tmpdir(), 'capture-'))
@@ -112,5 +112,20 @@ test('check finds a blob that no longer matches the log', () => {
   t.run()
   writeFileSync(blobPath(t.archive, readLog(t.archive, 'm')[0]!.blob!), 'y\n')
   assert.deepEqual(check(t.archive, 'm').broken, ['claude:projects/p/s.jsonl'])
+  t.done()
+})
+
+test('a run that finishes leaves a heartbeat, one that fails does not', () => {
+  const t = setup()
+  t.write(t.file, 'x\n')
+  t.run()
+  const beat = heartbeatFile(t.archive, 'm')
+  assert.ok(existsSync(beat))
+  rmSync(beat)
+  t.write(t.file, 'y\n', true)
+  chmodSync(t.file, 0o000)
+  assert.throws(() => t.run())
+  assert.equal(existsSync(beat), false, 'a failed run must not look alive')
+  chmodSync(t.file, 0o600)
   t.done()
 })
