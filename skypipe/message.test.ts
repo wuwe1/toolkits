@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { header, messages, split } from './message.ts'
 
 test('a short input is one message, headed by its label', () => {
-  assert.deepEqual(messages('hello\n', 'notes.md'), ['[sky-in: notes.md]\nhello'])
+  assert.deepEqual(messages('hello\n', 'notes.md'), ['[skypipe: notes.md]\nhello'])
 })
 
 test('a long input is numbered pieces, each within the limit', () => {
@@ -12,7 +12,7 @@ test('a long input is numbered pieces, each within the limit', () => {
   const out = messages(text, 'stdin', 120)
   assert.ok(out.length > 1)
   out.forEach((m, i) => {
-    assert.ok(m.startsWith(`[sky-in: stdin ${i + 1}/${out.length}]\n`))
+    assert.ok(m.startsWith(`[skypipe: stdin ${i + 1}/${out.length}]\n`))
     assert.ok(Array.from(m).length <= 120)
   })
   // Nothing lost or reordered: the bodies join back into the input

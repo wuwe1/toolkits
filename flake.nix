@@ -23,8 +23,8 @@
           sessions = pkgs.runCommand "sessions-tests" { nativeBuildInputs = [ pkgs.nodejs_24 ]; } ''
             cd ${./sessions} && node --test && touch $out
           '';
-          sky-in = pkgs.runCommand "sky-in-tests" { nativeBuildInputs = [ pkgs.nodejs_24 ]; } ''
-            cd ${./sky-in} && node --test && touch $out
+          skypipe = pkgs.runCommand "skypipe-tests" { nativeBuildInputs = [ pkgs.nodejs_24 ]; } ''
+            cd ${./skypipe} && node --test && touch $out
           '';
         }
         // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {

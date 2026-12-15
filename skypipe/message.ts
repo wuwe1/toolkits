@@ -1,10 +1,10 @@
-// What sky-in sends: the text in pieces Skydive's composer will take, each headed by where it came
+// What skypipe sends: the text in pieces Skydive's composer will take, each headed by where it came
 // from, so the model can tell a file's words from the user's own.
 
 export const defaultLimit = 8000
 
 export function header(label: string, index: number, count: number): string {
-  return count > 1 ? `[sky-in: ${label} ${index}/${count}]` : `[sky-in: ${label}]`
+  return count > 1 ? `[skypipe: ${label} ${index}/${count}]` : `[skypipe: ${label}]`
 }
 
 // Pieces of at most limit code points, cut after a newline where one is near enough, so a line

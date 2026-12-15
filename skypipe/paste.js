@@ -1,6 +1,6 @@
 // osascript -l JavaScript paste.js <file>: send the file's text as one message from Skydive's
 // composer, and print the outcome as JSON. Skydive offers no API for this; System Events drives
-// its composer, so the terminal running sky-in needs Accessibility permission.
+// its composer, so the terminal running skypipe needs Accessibility permission.
 //
 // Why not let Skydive paste for itself: the model's clicks pass through Skydive's own windows
 // (modelPointerPassthrough in its binary), so its "paste into my composer" lands in the window

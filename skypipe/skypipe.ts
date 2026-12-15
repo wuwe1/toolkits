@@ -1,5 +1,5 @@
-// sky-in: send text into a running Skydive session, as the next thing the user says.
-// `<command> | sky-in` sends the command's output; `sky-in <file>...` sends files.
+// skypipe: send text into a running Skydive session, as the next thing the user says.
+// `<command> | skypipe` sends the command's output; `skypipe <file>...` sends files.
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -8,11 +8,11 @@ import { parseArgs } from 'node:util'
 
 import { defaultLimit, messages } from './message.ts'
 
-const usage = `usage: <command> | sky-in [--label NAME] [--limit N]
-       sky-in [--limit N] <file>...
+const usage = `usage: <command> | skypipe [--label NAME] [--limit N]
+       skypipe [--limit N] <file>...
 
 Sends the text to Skydive's composer and presses Return, one message per piece of at most N
-characters (default ${defaultLimit}, or SKY_IN_LIMIT). Each piece starts with [sky-in: NAME].
+characters (default ${defaultLimit}, or SKYPIPE_LIMIT). Each piece starts with [skypipe: NAME].
 Skydive's composer must be open and empty.`
 
 function fail(error: string, code = 1): never {
@@ -36,7 +36,7 @@ if (values.help) {
 }
 if (positionals.length === 0 && process.stdin.isTTY) fail(`no input\n${usage}`, 2)
 
-const limit = Number(values.limit ?? process.env['SKY_IN_LIMIT'] ?? defaultLimit)
+const limit = Number(values.limit ?? process.env['SKYPIPE_LIMIT'] ?? defaultLimit)
 if (!Number.isInteger(limit) || limit < 1) fail(`--limit must be a whole number, got ${values.limit}`, 2)
 
 const inputs =
@@ -52,7 +52,7 @@ try {
 }
 
 const paste = path.join(import.meta.dirname, 'paste.js')
-const dir = mkdtempSync(path.join(tmpdir(), 'sky-in-'))
+const dir = mkdtempSync(path.join(tmpdir(), 'skypipe-'))
 // How long Skydive took to show the slowest paste, to tell whether paste.js waits long enough
 let slowestPaste = 0
 try {
