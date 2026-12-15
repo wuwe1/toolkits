@@ -10,3 +10,4 @@ Small tools, each in its own directory. One flake builds them all:
 - [peek](peek): keep windows, videos, files, herdr panes or the camera in a small stack above everything (macOS)
 - [quicklook](quicklook): Finder's Quick Look panel from the terminal (macOS)
 - [sessions](sessions): Claude Code sessions across projects and terminals: resume, save and restore into herdr, render as an image
+- [sky-in](sky-in): send a file or a command's output into a running Skydive session as your next message (macOS)
