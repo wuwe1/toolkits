@@ -28,6 +28,12 @@
           '';
         }
         // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
+          # backstage's model, built alone with its tests and run
+          backstage = pkgs.runCommand "backstage-tests" { nativeBuildInputs = [ pkgs.swift ]; } ''
+            cp ${./backstage/Model.swift} Model.swift && cp ${./backstage/Tests/main.swift} main.swift
+            swiftc -swift-version 6 -warnings-as-errors -module-cache-path $TMPDIR/cache -o tests Model.swift main.swift
+            ./tests && touch $out
+          '';
           # peek's model, built alone with its tests and run
           peek = pkgs.runCommand "peek-tests" { nativeBuildInputs = [ pkgs.swift ]; } ''
             # main.swift by name: only that file may have top-level code
