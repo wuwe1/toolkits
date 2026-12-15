@@ -81,7 +81,101 @@ enum Source: String, CaseIterable {
 
 // MARK: Columns: one fact each, sortable
 
+extension Source {
+  var symbol: String {
+    switch self {
+    case .nix: "snowflake"
+    case .app: "app"
+    case .homebrew: "mug"
+    case .unknown: "questionmark.circle"
+    case .apple: "apple.logo"
+    }
+  }
+}
+
+// MARK: Status: one symbol, colored only when it matters
+
+extension Status {
+  var symbol: String? {
+    switch self {
+    case .running: "circle.fill"
+    case .failed, .stopped: "exclamationmark.triangle.fill"
+    case .notLoaded, .disabled: "circle.dashed"
+    case .ok, .waiting: nil
+    }
+  }
+
+  var tint: AnyShapeStyle {
+    switch self {
+    case .running: AnyShapeStyle(.green)
+    case .failed: AnyShapeStyle(.red)
+    case .stopped: AnyShapeStyle(.orange)
+    default: AnyShapeStyle(.tertiary)
+    }
+  }
+
+  // For VoiceOver; on screen the symbol says it
+  var name: String {
+    switch self {
+    case .running(let pid): "running, pid \(pid)"
+    case .failed(let code): "failed, exit \(code)"
+    case .stopped: "stopped"
+    case .ok: "exited 0"
+    case .waiting: "waiting"
+    case .notLoaded: "not loaded"
+    case .disabled: "disabled"
+    }
+  }
+
+  // Failed first, as the eye wants them when sorting by this column
+  var rank: Int {
+    switch self {
+    case .failed: 0
+    case .stopped: 1
+    case .running: 2
+    case .ok: 3
+    case .waiting: 4
+    case .notLoaded: 5
+    case .disabled: 6
+    }
+  }
+}
+
+@MainActor
+struct StatusGlyph: View {
+  let status: Status
+
+  var body: some View {
+    Image(systemName: status.symbol ?? "circle")
+      .imageScale(.small)
+      .foregroundStyle(status.tint)
+      .opacity(status.symbol == nil ? 0 : 1)
+      .accessibilityLabel(status.name)
+  }
+}
+
+@MainActor
+struct SourceIcon: View {
+  let origin: Origin
+
+  var body: some View {
+    if let url = appURL(origin) {
+      Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable()
+    } else {
+      Image(systemName: Source(origin).symbol).resizable().scaledToFit().foregroundStyle(.secondary)
+        .opacity(origin == .unknown ? 0 : 1)
+    }
+  }
+}
+
+func appURL(_ origin: Origin) -> URL? {
+  guard case .app(let id) = origin else { return nil }
+  if id.hasPrefix("/") { return FileManager.default.fileExists(atPath: id) ? URL(fileURLWithPath: id) : nil }
+  return NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
+}
+
 extension Job {
+  var statusRank: Int { status.rank }
   var pidSort: Int { loaded?.pid ?? -1 }
   var exitSort: Int { loaded?.lastExit ?? Int.min }
   var domainText: String { domain == .user ? "gui/\(getuid())" : "system" }
@@ -169,26 +263,32 @@ struct Sidebar: View {
   var body: some View {
     List(selection: Bindable(selected).filter) {
       Section {
-        row(Text("All"), .all)
-        row(Text("Running"), .running)
-        row(Text("Failed"), .failed)
-        row(Text("Not Loaded"), .notLoaded)
+        row(Text("All"), "tray.full", .all)
+        row(Text("Running"), "play.circle", .running)
+        row(Text("Failed"), "exclamationmark.triangle", .failed)
+        row(Text("Not Loaded"), "circle.dashed", .notLoaded)
       }
       Section("Domain") {
-        row(Text(verbatim: "gui/\(getuid())"), .domain(.user))
-        row(Text(verbatim: "system"), .domain(.system))
+        row(Text(verbatim: "gui/\(getuid())"), "person", .domain(.user))
+        row(Text(verbatim: "system"), "gearshape.2", .domain(.system))
       }
       Section("Source") {
         ForEach(Source.allCases.filter { $0 != .apple || store.includeApple }, id: \.self) { s in
-          row(Text(verbatim: s.rawValue), .source(s))
+          row(Text(verbatim: s.rawValue), s.symbol, .source(s))
         }
       }
     }
   }
 
-  private func row(_ title: Text, _ filter: Filter) -> some View {
-    title
-      .badge(store.jobs.filter { filter.matches($0) }.count)
+  private func row(_ title: Text, _ symbol: String, _ filter: Filter) -> some View {
+    let count = store.jobs.filter { filter.matches($0) }.count
+    // Red only where something has failed, so the one row that wants a look stands out
+    return Label {
+      title
+    } icon: {
+      Image(systemName: symbol).foregroundStyle(filter == .failed && count > 0 ? AnyShapeStyle(.red) : AnyShapeStyle(.tint))
+    }
+      .badge(count)
       .tag(filter)
   }
 }
@@ -201,6 +301,8 @@ struct JobTable: View {
   var body: some View {
     // Domain is a sidebar filter and the program is in the inspector: what is left fits in a row
     Table(rows, selection: Bindable(selected).job, sortOrder: Bindable(selected).sortOrder) {
+      TableColumn(Text(verbatim: ""), value: \.statusRank) { job in StatusGlyph(status: job.status) }
+        .width(16)
       TableColumn(Text(verbatim: "Label"), value: \.label)
         .width(min: 200, ideal: 300)
       TableColumn(Text(verbatim: "PID"), value: \.pidSort) { job in
@@ -213,7 +315,12 @@ struct JobTable: View {
       .width(min: 60, ideal: 70)
       TableColumn(Text(verbatim: "Triggers"), value: \.triggerText)
         .width(min: 120, ideal: 240)
-      TableColumn(Text(verbatim: "Source"), value: \.sourceText)
+      TableColumn(Text(verbatim: "Source"), value: \.sourceText) { job in
+        HStack(spacing: 5) {
+          SourceIcon(origin: job.origin).frame(width: 14, height: 14)
+          Text(job.sourceText)
+        }
+      }
         .width(min: 80, ideal: 180)
     }
     .tableStyle(.inset(alternatesRowBackgrounds: true))
@@ -238,7 +345,10 @@ struct Inspector: View {
           value("last exit code", selected.detail?.lastExit ?? job.loaded?.lastExit.map(String.init) ?? "")
           value("source", job.sourceText)
         } header: {
-          Text(job.label).font(.headline).textSelection(.enabled)
+          HStack(spacing: 6) {
+            StatusGlyph(status: job.status)
+            Text(job.label).font(.headline).textSelection(.enabled)
+          }
         } footer: {
           if job.origin == .nix {
             Text("Generated by Nix: a change here lasts until the next rebuild.")
