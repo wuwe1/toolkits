@@ -1,12 +1,13 @@
 # backstage
 
-Every launchd job on this Mac in one window: what it runs, when, who installed it, and how it is
-doing, in plain words. Start, restart or stop a job; a daemon asks for an administrator's password.
+Every launchd job on this Mac in one window, as launchd and the plists state it: label, pid, last
+exit code, what starts it, and the app or package manager it came from; the selected job's
+`launchctl print` fields, plist keys, files and log in the inspector. Start, restart or stop a job;
+a daemon asks for an administrator's password.
 
 ```sh
 backstage        # opens Backstage.app
 ```
 
-It reads what `launchctl` and the plists in launchd's folders say, every five seconds while open.
-launchd does not record when a job last ran, so "last wrote to its log" stands in for it. Apple's
+It reads `launchctl` and the plists in launchd's folders every five seconds while open. Apple's
 own jobs are hidden until View → Show Apple's Jobs. macOS 14 or later.

@@ -1,5 +1,5 @@
 // What needs no window, so tests can run it: reading launchd's lists and the jobs' plists, and
-// saying in plain words where a job came from, when it runs and how it is doing. launchd has no
+// telling where a job came from and how it is doing. launchd has no
 // API for any of this; `launchctl print` is meant for people and its format may change, so every
 // parser here is pinned by tests on real output.
 import Foundation
@@ -50,6 +50,8 @@ func parseDomain(_ text: String) -> DomainList {
 /// `launchctl print <domain>/<label>`: what the plist does not say, or what an app registered
 /// without one (SMAppService)
 struct Detail: Equatable, Sendable {
+  var state: String?
+  var lastExit: String?
   var program: String?
   var arguments: [String] = []
   var parentBundle: String?
@@ -73,6 +75,8 @@ func parseDetail(_ text: String) -> Detail {
     let key = String(line[..<eq.lowerBound])
     let value = String(line[eq.upperBound...])
     switch key {
+    case "state": d.state = value
+    case "last exit code": d.lastExit = value
     case "program": d.program = value
     case "arguments": inArguments = value == "{"
     case "parent bundle identifier": d.parentBundle = value
@@ -87,25 +91,25 @@ func parseDetail(_ text: String) -> Detail {
 
 // MARK: The plist
 
-enum Schedule: Equatable, Sendable, Hashable {
-  case keepAlive  // always on: launchd starts it again whenever it stops
-  case interval(Int)  // every so many seconds
-  case calendar  // at set times
-  case atLoad  // once when loaded: at login for an agent, at boot for a daemon
-  case watchPaths  // when a file or folder changes
-  case onDemand  // when a program asks for its service, or by hand
-}
-
 struct Config: Equatable, Sendable {
   var label: String
   var program: String?
   var arguments: [String] = []
-  var schedules: [Schedule] = []
+  // The keys that start it, as the plist names them
+  var triggers: [String] = []
+  var keepAlive = false
   var stdout: String?
   var stderr: String?
   var disabled = false  // the plist's own Disabled key
   // The app the job belongs to, as the plist names it; macOS's Login Items settings go by it too
   var app: String?
+  // Every key of the plist, its value written out
+  var entries: [Entry] = []
+}
+
+struct Entry: Equatable, Sendable, Hashable {
+  var key: String
+  var value: String
 }
 
 func parseConfig(_ plist: [String: Any]) -> Config? {
@@ -115,17 +119,36 @@ func parseConfig(_ plist: [String: Any]) -> Config? {
   c.program = plist["Program"] as? String ?? c.arguments.first ?? plist["BundleProgram"] as? String
   c.stdout = plist["StandardOutPath"] as? String
   c.stderr = plist["StandardErrorPath"] as? String
-  c.disabled = plist["Disabled"] as? Bool ?? false
+  c.disabled = isTrue(plist["Disabled"])
   c.app = plist["AssociatedBundleIdentifiers"] as? String ?? (plist["AssociatedBundleIdentifiers"] as? [String])?.first
   // KeepAlive is true, or a dictionary of conditions; a false or empty one keeps nothing alive
-  if let keep = plist["KeepAlive"] as? Bool { if keep { c.schedules.append(.keepAlive) } }
-  else if let keep = plist["KeepAlive"] as? [String: Any], !keep.isEmpty { c.schedules.append(.keepAlive) }
-  if let seconds = plist["StartInterval"] as? Int { c.schedules.append(.interval(seconds)) }
-  if plist["StartCalendarInterval"] != nil { c.schedules.append(.calendar) }
-  if plist["WatchPaths"] != nil || plist["QueueDirectories"] != nil { c.schedules.append(.watchPaths) }
-  if plist["RunAtLoad"] as? Bool == true { c.schedules.append(.atLoad) }
-  if c.schedules.isEmpty { c.schedules.append(.onDemand) }
+  c.keepAlive = isTrue(plist["KeepAlive"]) || (plist["KeepAlive"] as? [String: Any]).map { !$0.isEmpty } == true
+  if c.keepAlive { c.triggers.append("KeepAlive") }
+  if isTrue(plist["RunAtLoad"]) { c.triggers.append("RunAtLoad") }
+  if let seconds = plist["StartInterval"] as? Int { c.triggers.append("StartInterval=\(seconds)") }
+  for key in ["StartCalendarInterval", "WatchPaths", "QueueDirectories", "StartOnMount", "MachServices", "Sockets"] where plist[key] != nil {
+    c.triggers.append(key)
+  }
+  c.entries = plist.keys.sorted().map { Entry(key: $0, value: render(plist[$0]!)) }
   return c
+}
+
+// A plist's true and false are CFBoolean, which `as? Bool` cannot tell from the numbers 1 and 0
+func isTrue(_ value: Any?) -> Bool {
+  guard let n = value as? NSNumber, CFGetTypeID(n) == CFBooleanGetTypeID() else { return false }
+  return n.boolValue
+}
+
+func render(_ value: Any) -> String {
+  if let n = value as? NSNumber {
+    return CFGetTypeID(n) == CFBooleanGetTypeID() ? (n.boolValue ? "true" : "false") : n.stringValue
+  }
+  if let s = value as? String { return s }
+  if let a = value as? [Any] { return a.map(render).joined(separator: " ") }
+  if let d = value as? [String: Any] { return "{ " + d.keys.sorted().map { "\($0) = \(render(d[$0]!))" }.joined(separator: "; ") + " }" }
+  if let date = value as? Date { return date.ISO8601Format() }
+  if let data = value as? Data { return "<\(data.count) bytes>" }
+  return String(describing: value)
 }
 
 // MARK: Where it came from
@@ -195,7 +218,8 @@ struct Job: Identifiable, Equatable, Sendable {
   var origin: Origin
   var status: Status
   var id: String { "\(domain.rawValue)/\(label)" }
-  var schedules: [Schedule] { config?.schedules ?? [] }
+  var triggers: [String] { config?.triggers ?? [] }
+  var keepAlive: Bool { config?.keepAlive ?? false }
   var program: String? { config?.program ?? detail?.program }
   var arguments: [String] { config?.arguments.isEmpty == false ? config!.arguments : detail?.arguments ?? [] }
   var logs: [String] {
@@ -222,7 +246,7 @@ func buildJobs(plists: [Plist], lists: [Domain: DomainList], details: [String: D
     let detail = details["\(p.domain.rawValue)/\(p.config.label)"]
     let o = origin(label: p.config.label, plistPath: p.path, program: p.config.program, arguments: p.config.arguments, parentBundle: detail?.parentBundle, app: p.config.app)
     let disabled = list.disabled.contains(p.config.label) || (loaded == nil && p.config.disabled)
-    out.append(Job(label: p.config.label, domain: p.domain, plistPath: p.path, config: p.config, detail: detail, loaded: loaded, origin: o, status: status(loaded, disabled: disabled, keepAlive: p.config.schedules.contains(.keepAlive))))
+    out.append(Job(label: p.config.label, domain: p.domain, plistPath: p.path, config: p.config, detail: detail, loaded: loaded, origin: o, status: status(loaded, disabled: disabled, keepAlive: p.config.keepAlive)))
     seen.insert("\(p.domain.rawValue)/\(p.config.label)")
   }
   for (domain, list) in lists {

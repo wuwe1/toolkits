@@ -59,20 +59,28 @@ let detail = parseDetail("""
   }
   """)
 expect(detail.program, "/bin/sh", "program")
+expect(detail.state, "running", "state")
 expect(detail.arguments.count, 3, "arguments")
 expect(detail.runs, 3, "runs, from the job's own keys, not a section's")
 expect(detail.stderr, "/Users/x/Library/Logs/fleet-asr.log", "stderr")
 expect(detail.parentBundle, "com.raycast.macos", "the app that registered it")
 
 // plists
-expect(parseConfig(["Label": "a", "ProgramArguments": ["/bin/x"], "KeepAlive": true, "RunAtLoad": true])?.schedules, [.keepAlive, .atLoad], "always on")
-expect(parseConfig(["Label": "a", "Program": "/bin/x", "StartInterval": 600, "RunAtLoad": true])?.schedules, [.interval(600), .atLoad], "every 10 minutes and at login")
-expect(parseConfig(["Label": "a", "KeepAlive": ["SuccessfulExit": false]])?.schedules, [.keepAlive], "kept alive on conditions")
-expect(parseConfig(["Label": "a", "KeepAlive": false])?.schedules, [.onDemand], "KeepAlive false keeps nothing alive")
-expect(parseConfig(["Label": "a", "StartCalendarInterval": ["Hour": 3]])?.schedules, [.calendar], "at set times")
-expect(parseConfig(["Label": "a", "MachServices": ["a": true]])?.schedules, [.onDemand], "when asked for")
+expect(parseConfig(["Label": "a", "ProgramArguments": ["/bin/x"], "KeepAlive": true, "RunAtLoad": true])?.triggers, ["KeepAlive", "RunAtLoad"], "always on")
+expect(parseConfig(["Label": "a", "Program": "/bin/x", "StartInterval": 600, "RunAtLoad": true])?.triggers, ["RunAtLoad", "StartInterval=600"], "an interval")
+expect(parseConfig(["Label": "a", "KeepAlive": ["SuccessfulExit": false]])?.keepAlive, true, "kept alive on conditions")
+expect(parseConfig(["Label": "a", "KeepAlive": false])?.triggers, [], "KeepAlive false keeps nothing alive")
+expect(parseConfig(["Label": "a", "RunAtLoad": 1])?.triggers, [], "the number 1 is not true")
+expect(parseConfig(["Label": "a", "StartCalendarInterval": ["Hour": 3], "MachServices": ["a": true]])?.triggers, ["StartCalendarInterval", "MachServices"], "the other keys that start it")
 expect(parseConfig(["ProgramArguments": ["/bin/x"]]) == nil, true, "no Label, no job")
 expect(parseConfig(["Label": "a", "BundleProgram": "Contents/MacOS/x"])?.program, "Contents/MacOS/x", "a program inside an app")
+expect(parseConfig(["Label": "a", "ProgramArguments": ["/bin/sh", "-c", "x"], "KeepAlive": ["SuccessfulExit": false], "Nice": 5, "RunAtLoad": true])?.entries, [
+  Entry(key: "KeepAlive", value: "{ SuccessfulExit = false }"),
+  Entry(key: "Label", value: "a"),
+  Entry(key: "Nice", value: "5"),
+  Entry(key: "ProgramArguments", value: "/bin/sh -c x"),
+  Entry(key: "RunAtLoad", value: "true"),
+], "every key, written out, in order")
 
 // where it came from
 expect(origin(label: "fleet.asr", plistPath: "/Users/x/Library/LaunchAgents/fleet.asr.plist", program: "/bin/sh", arguments: ["/bin/sh", "-c", "exec /nix/store/abc/bin/x"], parentBundle: nil), .nix, "runs from the Nix store")
