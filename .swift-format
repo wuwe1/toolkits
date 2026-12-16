@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "lineLength": 120,
+  "rules": {
+    "NeverForceUnwrap": true,
+    "NeverUseForceTry": true,
+    "NeverUseImplicitlyUnwrappedOptionals": true
+  }
+}

@@ -1,0 +1,49 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+case "${1:-check}" in
+  lint)
+    git ls-files -z -- '*.swift' | xargs -0 xcrun swift-format lint --strict
+    ;;
+  check)
+    "$0" lint
+    nix build --no-link .#backstage .#peek .#ghostty-theme-picker .#drop
+    nix flake check
+    nix develop .#drop -c sh -ec '
+      cd drop
+      xcodegen generate
+      cd server
+      uv run --no-project --python 3.12 --with aiohttp==3.14.5 python -m unittest
+    '
+    sim=${DROP_SIMULATOR:-}
+    if [[ -z "$sim" ]]; then
+      device=$(xcrun simctl list devicetypes | sed -n 's/^iPhone.*(\(.*\))$/\1/p' | head -n 1)
+      sim=$(xcrun simctl create "Drop tests" "$device")
+      trap 'xcrun simctl delete "$sim"' EXIT
+    fi
+    xcodebuild test -quiet -project drop/Drop.xcodeproj -scheme Drop \
+      -destination "id=$sim" -derivedDataPath drop/build/DerivedData
+    ;;
+  docs)
+    temporary=$(mktemp -d)
+    trap 'rm -rf "$temporary"' EXIT
+    generate() {
+      local name=$1
+      shift
+      mkdir "$temporary/$name"
+      xcrun swiftc -swift-version 6 -parse-as-library -module-name "$name" -emit-module \
+        -emit-module-path "$temporary/$name.swiftmodule" -emit-symbol-graph \
+        -symbol-graph-minimum-access-level internal -emit-symbol-graph-dir "$temporary/$name" "$@"
+      xcrun docc convert --additional-symbol-graph-dir "$temporary/$name" \
+        --output-dir ".swift-docs/$name.doccarchive"
+    }
+    mkdir -p .swift-docs
+    generate Backstage backstage/*.swift
+    generate Peek peek/*.swift
+    generate GhosttyThemePicker ghostty-theme-picker/*.swift
+    generate Drop -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
+      -target "$(uname -m)-apple-ios17.0-simulator" drop/App/*.swift
+    nix run .#drop -- --help > .swift-docs/drop.txt
+    ;;
+  *) echo 'usage: ./swift-check [check|lint|docs]' >&2; exit 2 ;;
+esac

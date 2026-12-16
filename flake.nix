@@ -17,6 +17,11 @@
           lib.mapAttrs (name: _: pkgs.callPackage ./${name}/package.nix { }) tools
         )
       );
+      devShells = each (pkgs: lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
+        drop = pkgs.mkShell {
+          packages = [ pkgs.xcodegen pkgs.uv pkgs.ffmpeg-headless ];
+        };
+      });
       checks = each (
         pkgs:
         {
@@ -27,21 +32,20 @@
             cd ${./skypipe} && node --test && touch $out
           '';
         }
-        // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
-          # backstage's model, built alone with its tests and run
-          backstage = pkgs.runCommand "backstage-tests" { nativeBuildInputs = [ pkgs.swift ]; } ''
-            cp ${./backstage/Model.swift} Model.swift && cp ${./backstage/Tests/main.swift} main.swift
-            swiftc -swift-version 6 -warnings-as-errors -module-cache-path $TMPDIR/cache -o tests Model.swift main.swift
-            ./tests && touch $out
-          '';
-          # peek's model, built alone with its tests and run
-          peek = pkgs.runCommand "peek-tests" { nativeBuildInputs = [ pkgs.swift ]; } ''
-            # main.swift by name: only that file may have top-level code
-            cp ${./peek/Model.swift} Model.swift && cp ${./peek/Tests/main.swift} main.swift
-            swiftc -swift-version 6 -warnings-as-errors -module-cache-path $TMPDIR/cache -o tests Model.swift main.swift
-            ./tests && touch $out
-          '';
-        }
+        // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin (
+          lib.mapAttrs (name: model:
+            pkgs.runCommand ("${name}-tests") { nativeBuildInputs = [ pkgs.swift ]; } ''
+              cp ${model} Model.swift
+              cp ${./. + "/${name}/Tests/main.swift"} main.swift
+              swiftc -swift-version 6 -warnings-as-errors -module-cache-path $TMPDIR/cache -o tests Model.swift main.swift
+              ./tests && touch $out
+            ''
+          ) {
+            backstage = ./backstage/Model.swift;
+            peek = ./peek/Model.swift;
+            ghostty-theme-picker = ./ghostty-theme-picker/Choice.swift;
+          }
+        )
       );
     };
 }
