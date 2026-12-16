@@ -11,8 +11,9 @@ import os
 import subprocess
 import sys
 import tempfile
-from functools import cache
 from datetime import datetime, timezone
+from functools import cache
+from ipaddress import ip_address
 from pathlib import Path
 from uuid import UUID
 
@@ -89,7 +90,19 @@ def fingerprint(path):
         return hashlib.file_digest(stream, "sha256").digest()
 
 
-def application(root, owner, recognize=transcribe):
+def is_paired_phone(address, phone_id):
+    try:
+        ip = ip_address(address)
+        raw = subprocess.check_output(["tailscale", "whois", "--json", str(ip)],
+                                      timeout=3, stderr=subprocess.DEVNULL)
+        node = json.loads(raw)["Node"]
+        return (node["StableID"] == phone_id and "tag:phone" in node["Tags"]
+                and f"{ip}/{ip.max_prefixlen}" in node["Addresses"])
+    except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError):
+        return False
+
+
+def application(root, owner, recognize=transcribe, *, phone_id=None):
     queue = asyncio.Queue()
 
     async def run(_):
@@ -106,9 +119,16 @@ def application(root, owner, recognize=transcribe):
 
     @web.middleware
     async def authorize(request, handler):
-        if not owner or request.headers.get("Tailscale-User-Login") != owner:
-            raise web.HTTPForbidden()
-        return await handler(request)
+        logins = request.headers.getall("Tailscale-User-Login", [])
+        if owner and logins == [owner]:
+            return await handler(request)
+        # Serve replaces X-Forwarded-For and omits the login for tagged nodes.
+        addresses = request.headers.getall("X-Forwarded-For", [])
+        if not logins and phone_id and len(addresses) == 1:
+            if await asyncio.to_thread(is_paired_phone, addresses[0], phone_id):
+                return await handler(request)
+        raise web.HTTPForbidden(text="Drop: this Tailscale device is not authorized.",
+                                headers={"Cache-Control": "no-store"})
 
     async def upload(request):
         try:
@@ -162,7 +182,9 @@ def serve(root):
     if not owner or not host or not route or route.get("Proxy") != proxy:
         sys.exit(f"Check Tailscale identity and route. Expected: tailscale serve --bg --https=443 {proxy}")
     print(f"Drop  https://{host}/  →  {root}", flush=True)
-    web.run_app(application(root, owner), host="127.0.0.1", port=PORT, access_log=None)
+    pairing = Path.home() / ".config/drop/phone-id"
+    phone_id = pairing.read_text().strip() if pairing.is_file() else None
+    web.run_app(application(root, owner, phone_id=phone_id), host="127.0.0.1", port=PORT, access_log=None)
 
 
 def main():
@@ -170,7 +192,8 @@ def main():
         prog="drop",
         description="Private iPhone voice inbox for an Apple silicon Mac.",
         epilog="Open the printed URL in Safari or enter it in Drop on iPhone. "
-               "Both devices must use the same Tailscale account. "
+               "Use the same Tailscale account or pair one tag:phone device by saving "
+               "its Tailscale StableID in ~/.config/drop/phone-id before starting the server. "
                "Recordings and transcripts stay in ~/.local/share/drop (override with DROP_INBOX). "
                "Run drop read to print the newest transcript.",
     )

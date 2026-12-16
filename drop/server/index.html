@@ -99,7 +99,7 @@
       status.textContent = 'Mac 已收到。可以关闭页面，或移除本页录音后继续录制。'
     } catch (error) {
       send.disabled = false
-      status.textContent = ({413: '文件超过 256 MB。', 415: '请使用有效的 M4A 录音。'})[error.message]
+      status.textContent = ({403: '请检查 Tailscale 账号或 Mac 上的手机配对设置。', 413: '文件超过 256 MB。', 415: '请使用有效的 M4A 录音。'})[error.message]
         ?? '未确认送达，请检查连接后重试。'
     } finally {
       clear.disabled = false

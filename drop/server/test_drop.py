@@ -1,4 +1,5 @@
 import asyncio
+import json
 import subprocess
 import tempfile
 import unittest
@@ -29,8 +30,8 @@ class InboxTests(unittest.IsolatedAsyncioTestCase):
         self.calls.append(path)
         return "你好"
 
-    async def connect(self, recognize):
-        client = TestClient(TestServer(drop.application(self.root, OWNER, recognize)))
+    async def connect(self, recognize, *, phone_id=None):
+        client = TestClient(TestServer(drop.application(self.root, OWNER, recognize, phone_id=phone_id)))
         await client.start_server()
         self.addAsyncCleanup(client.close)
         return client
@@ -51,6 +52,33 @@ class InboxTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await self.client.put(self.url, headers=headers)).status, 403)
         self.assertEqual((await self.client.get("/", headers=HEADERS)).status, 200)
         self.assertEqual((await self.client.get(self.url, headers=HEADERS)).status, 405)
+
+    async def test_paired_phone_can_open_and_upload(self):
+        client = await self.connect(self.recognize, phone_id="paired")
+        node = {"StableID": "paired", "Tags": ["tag:phone"], "Addresses": ["100.64.0.9/32", "fd7a::9/128"]}
+        data = await asyncio.to_thread(self.sample)
+        with patch("drop.subprocess.check_output", return_value=json.dumps({"Node": node})):
+            headers = {"X-Forwarded-For": "100.64.0.9", "Content-Type": "audio/mp4"}
+            self.assertEqual((await self.client.get("/", headers=headers)).status, 403)
+            self.assertEqual((await client.get("/", headers=headers)).status, 200)
+            headers["X-Forwarded-For"] = "fd7a::9"
+            self.assertEqual((await client.put(self.url, headers=headers, data=data)).status, 201)
+        await self.wait_for("ready")
+
+    async def test_pairing_fails_closed(self):
+        client = await self.connect(self.recognize, phone_id="paired")
+        node = {"StableID": "paired", "Tags": ["tag:phone"], "Addresses": ["100.64.0.9/32"]}
+        headers = {"X-Forwarded-For": "100.64.0.9"}
+        for change in ({"StableID": "other"}, {"Tags": []}, {"Addresses": ["100.64.0.10/32"]}):
+            with patch("drop.subprocess.check_output", return_value=json.dumps({"Node": node | change})):
+                self.assertEqual((await client.get("/", headers=headers)).status, 403)
+        with patch("drop.subprocess.check_output", side_effect=subprocess.TimeoutExpired("tailscale", 3)):
+            self.assertEqual((await client.get("/", headers=headers)).status, 403)
+        with patch("drop.subprocess.check_output") as whois:
+            for bad in ({}, {"X-Forwarded-For": "100.64.0.9, 100.64.0.8"},
+                        headers | {"Tailscale-User-Login": "other@example.org"}):
+                self.assertEqual((await client.get("/", headers=bad)).status, 403)
+            whois.assert_not_called()
 
     async def test_invalid_input_leaves_no_files(self):
         for url, data, code in [(self.url, b"", 400), (self.url, b"fake", 415), ("/recordings/bad", b"test", 400)]:
