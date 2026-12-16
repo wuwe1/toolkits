@@ -46,7 +46,9 @@ func currentLook(dark: Bool) -> Look {
     var look = parseLook(String(decoding: data, as: UTF8.self))
     if dark, let theme = look.theme {
       let name = themeFor(theme, dark: true)
-      let dirs = [NSHomeDirectory() + "/.config/ghostty/themes", "/Applications/Ghostty.app/Contents/Resources/ghostty/themes"]
+      let dirs = [
+        NSHomeDirectory() + "/.config/ghostty/themes", "/Applications/Ghostty.app/Contents/Resources/ghostty/themes",
+      ]
       if let file = dirs.map({ $0 + "/" + name }).first(where: { FileManager.default.fileExists(atPath: $0) }),
         let text = try? String(contentsOfFile: file, encoding: .utf8)
       {
@@ -98,14 +100,20 @@ final class Typeface: @unchecked Sendable {
 }
 
 // The screen drawn into an image of the card's pixels: the grid as large as it fits
-func paint(_ rows: [[Span]], grid: (cols: Int, rows: Int), look: Look, type: Typeface, pixels: (width: Int, height: Int)) -> CGImage? {
-  guard let context = CGContext(
-    data: nil, width: pixels.width, height: pixels.height, bitsPerComponent: 8, bytesPerRow: 0,
-    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+func paint(
+  _ rows: [[Span]], grid: (cols: Int, rows: Int), look: Look, type: Typeface, pixels: (width: Int, height: Int)
+) -> CGImage? {
+  guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
+    let context = CGContext(
+      data: nil, width: pixels.width, height: pixels.height, bitsPerComponent: 8, bytesPerRow: 0,
+      space: colorSpace,
+      bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
   else { return nil }
   context.setFillColor(cgColor(look.background))
   context.fill(CGRect(x: 0, y: 0, width: pixels.width, height: pixels.height))
-  let size = min(CGFloat(pixels.width) / (CGFloat(grid.cols) * type.cell.width), CGFloat(pixels.height) / (CGFloat(grid.rows) * type.cell.height))
+  let size = min(
+    CGFloat(pixels.width) / (CGFloat(grid.cols) * type.cell.width),
+    CGFloat(pixels.height) / (CGFloat(grid.rows) * type.cell.height))
   let w = type.cell.width * size, h = type.cell.height * size
   let top = CGFloat(pixels.height)
   context.textMatrix = .identity
@@ -123,14 +131,17 @@ func paint(_ rows: [[Span]], grid: (cols: Int, rows: Int), look: Look, type: Typ
     for span in row {
       let paint = ink(span.style, look)
       let font = sized(type.face(span.style))
-      var attributes: [CFString: Any] = [kCTFontAttributeName: font, kCTForegroundColorAttributeName: cgColor(paint.fg, alpha: paint.alpha)]
+      var attributes: [CFString: Any] = [
+        kCTFontAttributeName: font, kCTForegroundColorAttributeName: cgColor(paint.fg, alpha: paint.alpha),
+      ]
       if span.style.underline { attributes[kCTUnderlineStyleAttributeName] = CTUnderlineStyle.single.rawValue }
       // narrow characters run together, as a monospace font lays them out; a wide one gets its
       // two cells to itself, since its fallback font's width is not two of ours
       var column = span.column
       var run = "", runColumn = column
       func draw(_ text: String, at col: Int, cells n: Int, centered: Bool) {
-        let line = CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, text as CFString, attributes as CFDictionary))
+        let line = CTLineCreateWithAttributedString(
+          CFAttributedStringCreate(nil, text as CFString, attributes as CFDictionary))
         var x = CGFloat(col) * w
         if centered { x += (CGFloat(n) * w - CTLineGetTypographicBounds(line, nil, nil, nil)) / 2 }
         context.textPosition = CGPoint(x: x, y: baseline)
@@ -139,7 +150,8 @@ func paint(_ rows: [[Span]], grid: (cols: Int, rows: Int), look: Look, type: Typ
       let width = span.text.reduce(0) { $0 + cells($1) }
       if let bg = paint.bg {
         context.setFillColor(cgColor(bg))
-        context.fill(CGRect(x: CGFloat(span.column) * w, y: top - CGFloat(r + 1) * h, width: CGFloat(width) * w, height: h))
+        context.fill(
+          CGRect(x: CGFloat(span.column) * w, y: top - CGFloat(r + 1) * h, width: CGFloat(width) * w, height: h))
       }
       for c in span.text {
         let n = cells(c)
@@ -179,7 +191,10 @@ final class PaneFeed: @unchecked Sendable {
   private var ticks = 0
   private var misses = 0
 
-  init(pane: String, grid: (cols: Int, rows: Int), look: Look, picture: CALayer, onGrid: @escaping @Sendable (CGSize) -> Void, onGone: @escaping @Sendable () -> Void) {
+  init(
+    pane: String, grid: (cols: Int, rows: Int), look: Look, picture: CALayer,
+    onGrid: @escaping @Sendable (CGSize) -> Void, onGone: @escaping @Sendable () -> Void
+  ) {
     self.pane = pane
     self.grid = grid
     self.look = look
@@ -211,11 +226,12 @@ final class PaneFeed: @unchecked Sendable {
       guard changed else { return }
       timer?.cancel()
       timer = nil
-      let seconds: Double? = switch tier {
-      case .live: 0.25
-      case .strip: 2
-      case .still: nil
-      }
+      let seconds: Double? =
+        switch tier {
+        case .live: 0.25
+        case .strip: 2
+        case .still: nil
+        }
       guard let seconds else { return }
       let t = DispatchSource.makeTimerSource(queue: queue)
       t.schedule(deadline: .now(), repeating: seconds, leeway: .milliseconds(Int(seconds * 100)))
@@ -250,7 +266,10 @@ final class PaneFeed: @unchecked Sendable {
     guard data != last || key != drawn else { return true }
     last = data
     drawn = key
-    guard let image = paint(parseScreen(String(decoding: data, as: UTF8.self)), grid: grid, look: look, type: type, pixels: pixels) else { return false }
+    guard
+      let image = paint(
+        parseScreen(String(decoding: data, as: UTF8.self)), grid: grid, look: look, type: type, pixels: pixels)
+    else { return false }
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     picture.contents = image

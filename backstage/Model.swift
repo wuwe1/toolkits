@@ -40,7 +40,9 @@ func parseDomain(_ text: String) -> DomainList {
     case "disabled services":
       // "label" => disabled
       let parts = line.components(separatedBy: " => ")
-      if parts.count == 2, parts[1] == "disabled" { list.disabled.insert(parts[0].trimmingCharacters(in: CharacterSet(charactersIn: "\""))) }
+      if parts.count == 2, parts[1] == "disabled" {
+        list.disabled.insert(parts[0].trimmingCharacters(in: CharacterSet(charactersIn: "\"")))
+      }
     default: continue
     }
   }
@@ -126,10 +128,11 @@ func parseConfig(_ plist: [String: Any]) -> Config? {
   if c.keepAlive { c.triggers.append("KeepAlive") }
   if isTrue(plist["RunAtLoad"]) { c.triggers.append("RunAtLoad") }
   if let seconds = plist["StartInterval"] as? Int { c.triggers.append("StartInterval=\(seconds)") }
-  for key in ["StartCalendarInterval", "WatchPaths", "QueueDirectories", "StartOnMount", "MachServices", "Sockets"] where plist[key] != nil {
+  for key in ["StartCalendarInterval", "WatchPaths", "QueueDirectories", "StartOnMount", "MachServices", "Sockets"]
+  where plist[key] != nil {
     c.triggers.append(key)
   }
-  c.entries = plist.keys.sorted().map { Entry(key: $0, value: render(plist[$0]!)) }
+  c.entries = plist.sorted { $0.key < $1.key }.map { Entry(key: $0.key, value: render($0.value)) }
   return c
 }
 
@@ -145,7 +148,9 @@ func render(_ value: Any) -> String {
   }
   if let s = value as? String { return s }
   if let a = value as? [Any] { return a.map(render).joined(separator: " ") }
-  if let d = value as? [String: Any] { return "{ " + d.keys.sorted().map { "\($0) = \(render(d[$0]!))" }.joined(separator: "; ") + " }" }
+  if let d = value as? [String: Any] {
+    return "{ " + d.sorted { $0.key < $1.key }.map { "\($0.key) = \(render($0.value))" }.joined(separator: "; ") + " }"
+  }
   if let date = value as? Date { return date.ISO8601Format() }
   if let data = value as? Data { return "<\(data.count) bytes>" }
   return String(describing: value)
@@ -161,11 +166,21 @@ enum Origin: Hashable, Sendable {
   case apple
 }
 
-func origin(label: String, plistPath: String?, program: String?, arguments: [String], parentBundle: String?, app: String? = nil) -> Origin {
+func origin(
+  label: String, plistPath: String?, program: String?, arguments: [String], parentBundle: String?, app: String? = nil
+) -> Origin {
   let paths = [program].compactMap { $0 } + arguments
   if plistPath?.hasPrefix("/System/") == true || label.hasPrefix("com.apple.") { return .apple }
-  if ["org.nixos.", "org.nix-community.", "systems.determinate."].contains(where: label.hasPrefix) || paths.contains(where: { $0.contains("/nix/store/") }) { return .nix }
-  if label.hasPrefix("homebrew.mxcl.") || paths.contains(where: { $0.hasPrefix("/opt/homebrew/") || $0.hasPrefix("/usr/local/Cellar/") }) { return .homebrew }
+  if ["org.nixos.", "org.nix-community.", "systems.determinate."].contains(where: label.hasPrefix)
+    || paths.contains(where: { $0.contains("/nix/store/") })
+  {
+    return .nix
+  }
+  if label.hasPrefix("homebrew.mxcl.")
+    || paths.contains(where: { $0.hasPrefix("/opt/homebrew/") || $0.hasPrefix("/usr/local/Cellar/") })
+  {
+    return .homebrew
+  }
   if let bundle = parentBundle ?? app { return .app(bundle) }
   for p in paths {
     if let r = p.range(of: ".app/") { return .app(String(p[..<r.lowerBound]) + ".app") }
@@ -174,7 +189,11 @@ func origin(label: String, plistPath: String?, program: String?, arguments: [Str
   }
   // A macOS program says it is Apple's only when no plist outside /System put it there: a third
   // party's plist often runs /bin/sh or /usr/bin/open
-  if plistPath == nil, let program, ["/System/", "/usr/libexec/", "/usr/sbin/", "/usr/bin/"].contains(where: program.hasPrefix) { return .apple }
+  if plistPath == nil, let program,
+    ["/System/", "/usr/libexec/", "/usr/sbin/", "/usr/bin/"].contains(where: program.hasPrefix)
+  {
+    return .apple
+  }
   return .unknown
 }
 
@@ -221,10 +240,14 @@ struct Job: Identifiable, Equatable, Sendable {
   var triggers: [String] { config?.triggers ?? [] }
   var keepAlive: Bool { config?.keepAlive ?? false }
   var program: String? { config?.program ?? detail?.program }
-  var arguments: [String] { config?.arguments.isEmpty == false ? config!.arguments : detail?.arguments ?? [] }
+  var arguments: [String] {
+    if let config, !config.arguments.isEmpty { return config.arguments }
+    return detail?.arguments ?? []
+  }
   var logs: [String] {
     var seen: [String] = []
-    for p in [config?.stderr ?? detail?.stderr, config?.stdout ?? detail?.stdout].compactMap({ $0 }) where p != "/dev/null" && !seen.contains(p) { seen.append(p) }
+    for p in [config?.stderr ?? detail?.stderr, config?.stdout ?? detail?.stdout].compactMap({ $0 })
+    where p != "/dev/null" && !seen.contains(p) { seen.append(p) }
     return seen
   }
 }
@@ -244,27 +267,39 @@ func buildJobs(plists: [Plist], lists: [Domain: DomainList], details: [String: D
     let list = lists[p.domain] ?? DomainList()
     let loaded = list.services[p.config.label]
     let detail = details["\(p.domain.rawValue)/\(p.config.label)"]
-    let o = origin(label: p.config.label, plistPath: p.path, program: p.config.program, arguments: p.config.arguments, parentBundle: detail?.parentBundle, app: p.config.app)
+    let o = origin(
+      label: p.config.label, plistPath: p.path, program: p.config.program, arguments: p.config.arguments,
+      parentBundle: detail?.parentBundle, app: p.config.app)
     let disabled = list.disabled.contains(p.config.label) || (loaded == nil && p.config.disabled)
-    out.append(Job(label: p.config.label, domain: p.domain, plistPath: p.path, config: p.config, detail: detail, loaded: loaded, origin: o, status: status(loaded, disabled: disabled, keepAlive: p.config.keepAlive)))
+    out.append(
+      Job(
+        label: p.config.label, domain: p.domain, plistPath: p.path, config: p.config, detail: detail, loaded: loaded,
+        origin: o, status: status(loaded, disabled: disabled, keepAlive: p.config.keepAlive)))
     seen.insert("\(p.domain.rawValue)/\(p.config.label)")
   }
   for (domain, list) in lists {
     for (label, loaded) in list.services where !seen.contains("\(domain.rawValue)/\(label)") {
       guard let detail = details["\(domain.rawValue)/\(label)"] else { continue }
-      let o = origin(label: label, plistPath: nil, program: detail.program, arguments: detail.arguments, parentBundle: detail.parentBundle)
-      out.append(Job(label: label, domain: domain, detail: detail, loaded: loaded, origin: o, status: status(loaded, disabled: false, keepAlive: false)))
+      let o = origin(
+        label: label, plistPath: nil, program: detail.program, arguments: detail.arguments,
+        parentBundle: detail.parentBundle)
+      out.append(
+        Job(
+          label: label, domain: domain, detail: detail, loaded: loaded, origin: o,
+          status: status(loaded, disabled: false, keepAlive: false)))
     }
   }
   return out.sorted { a, b in
-    a.status.needsAttention != b.status.needsAttention ? a.status.needsAttention : a.label.localizedStandardCompare(b.label) == .orderedAscending
+    a.status.needsAttention != b.status.needsAttention
+      ? a.status.needsAttention : a.label.localizedStandardCompare(b.label) == .orderedAscending
   }
 }
 
 /// Loaded labels worth a `launchctl print` because no plist says what they are: not Apple's, not an
 /// app's window
 func unexplained(_ list: DomainList, known: Set<String>) -> [String] {
-  list.services.keys.filter { !known.contains($0) && !$0.hasPrefix("com.apple.") && !$0.hasPrefix("application.") }.sorted()
+  list.services.keys.filter { !known.contains($0) && !$0.hasPrefix("com.apple.") && !$0.hasPrefix("application.") }
+    .sorted()
 }
 
 /// Labels go into commands; launchd's are reverse-DNS names, so anything else is refused
@@ -279,7 +314,9 @@ func tail(_ path: String, lines: Int = 200, bytes: Int = 64 * 1024) -> String? {
   guard let end = try? h.seekToEnd() else { return nil }
   let start = end > UInt64(bytes) ? end - UInt64(bytes) : 0
   try? h.seek(toOffset: start)
-  guard let data = try? h.readToEnd(), let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else { return nil }
+  guard let data = try? h.readToEnd(),
+    let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1)
+  else { return nil }
   var all = text.split(separator: "\n", omittingEmptySubsequences: false)
   // Read from the middle of a line: that line is not whole
   if start > 0 && !all.isEmpty { all.removeFirst() }

@@ -53,7 +53,11 @@ final class CameraPanel: NSPanel {
   override var acceptsFirstResponder: Bool { true }
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
   override func mouseDown(with event: NSEvent) {
-    if event.clickCount == 2 { ring.borderWidth = ring.borderWidth > 0 ? 0 : 3 } else { window?.performDrag(with: event) }
+    if event.clickCount == 2 {
+      ring.borderWidth = ring.borderWidth > 0 ? 0 : 3
+    } else {
+      window?.performDrag(with: event)
+    }
   }
   override func scrollWheel(with event: NSEvent) { grow(event.scrollingDeltaY) }
   override func magnify(with event: NSEvent) { grow(event.magnification * 200) }
@@ -78,8 +82,10 @@ final class CameraPanel: NSPanel {
   init(device id: String, placement: Placement, onClose: @escaping () -> Void) throws {
     guard let device = AVCaptureDevice(uniqueID: id) else { throw Failure("the camera is gone") }
     let input: AVCaptureDeviceInput
-    do { input = try AVCaptureDeviceInput(device: device) } catch { throw Failure("the camera cannot be opened: \(error.localizedDescription)") }
-    info = CardInfo(id: "camera", kind: "camera", name: device.localizedName)
+    do { input = try AVCaptureDeviceInput(device: device) } catch {
+      throw Failure("the camera cannot be opened: \(error.localizedDescription)")
+    }
+    info = CardInfo(id: "camera", kind: .camera, name: device.localizedName)
     session.beginConfiguration()
     // enough for a circle a few hundred points across; .high would capture 1080p or more
     session.sessionPreset = session.canSetSessionPreset(.hd1280x720) ? .hd1280x720 : .high
@@ -93,8 +99,11 @@ final class CameraPanel: NSPanel {
     }
     let diameter = placement.size ?? 220
     let s = NSScreen.main ?? NSScreen.screens[0]
-    let frame = place(placement.at ?? "bottom-right", CGSize(width: diameter, height: diameter), screen: s.frame, visible: s.visibleFrame)
-    panel = CameraPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    let frame = place(
+      placement.at ?? "bottom-right", CGSize(width: diameter, height: diameter), screen: s.frame,
+      visible: s.visibleFrame)
+    panel = CameraPanel(
+      contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     panel.isOpaque = false
     panel.backgroundColor = .clear
     panel.hasShadow = true
@@ -108,7 +117,9 @@ final class CameraPanel: NSPanel {
       guard let panel else { return }
       let old = panel.frame
       let size = min(max(old.width + delta, 80), 1600)
-      if size != old.width { panel.setFrame(NSRect(x: old.midX - size / 2, y: old.midY - size / 2, width: size, height: size), display: true) }
+      if size != old.width {
+        panel.setFrame(NSRect(x: old.midX - size / 2, y: old.midY - size / 2, width: size, height: size), display: true)
+      }
     }
   }
 

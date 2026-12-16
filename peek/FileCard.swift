@@ -72,7 +72,8 @@ import QuickLookThumbnailing
       }
       return
     }
-    let s = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: [.write, .extend, .delete, .rename, .attrib], queue: .main)
+    let s = DispatchSource.makeFileSystemObjectSource(
+      fileDescriptor: fd, eventMask: [.write, .extend, .delete, .rename, .attrib], queue: .main)
     s.setEventHandler { [weak self] in
       MainActor.assumeIsolated {
         guard let self, let s = self.source else { return }

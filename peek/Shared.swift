@@ -5,7 +5,8 @@ import Foundation
 
 let runDir: String = {
   let dir = (NSTemporaryDirectory() as NSString).appendingPathComponent("peek")
-  try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+  try? FileManager.default.createDirectory(
+    atPath: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
   return dir
 }()
 let socketPath = runDir + "/stack.sock"
@@ -75,9 +76,10 @@ func receiveLine(_ fd: Int32) -> Data? {
 @discardableResult func sendLine(_ fd: Int32, _ data: Data) -> Bool {
   let line = data + Data("\n".utf8)
   return line.withUnsafeBytes { raw in
+    guard let base = raw.baseAddress else { return false }
     var sent = 0
     while sent < raw.count {
-      let n = write(fd, raw.baseAddress! + sent, raw.count - sent)
+      let n = write(fd, base + sent, raw.count - sent)
       if n < 0 && errno == EINTR { continue }
       if n <= 0 { return false }
       sent += n

@@ -54,7 +54,10 @@ func parse(_ all: [String]) -> Result<(Command, Placement), ParseError> {
       continue
     }
     let xy = v.split(separator: ",", omittingEmptySubsequences: false)
-    guard positions.contains(v) || (xy.count == 2 && xy.allSatisfy { Double($0.trimmingCharacters(in: .whitespaces)) != nil }) else {
+    guard
+      positions.contains(v)
+        || (xy.count == 2 && xy.allSatisfy { Double($0.trimmingCharacters(in: .whitespaces)) != nil })
+    else {
       return .failure(.message("--at takes \(positions.joined(separator: ", ")) or X,Y like 900,120, not '\(v)'"))
     }
     placement.at = v
@@ -113,7 +116,8 @@ func find(_ windows: [Window], _ query: String) -> Window? {
   ]
   for tier in tiers {
     let hits = windows.filter(tier)
-    if let best = hits.max(by: { a, b in a.onScreen != b.onScreen ? b.onScreen : a.width * a.height < b.width * b.height }) {
+    if let best = hits.max(by: { a, b in a.onScreen != b.onScreen ? b.onScreen : a.width * a.height < b.width * b.height
+    }) {
       return best
     }
   }
@@ -174,13 +178,18 @@ func spread(_ aspects: [CGSize], width: CGFloat, room: CGSize, gap: CGFloat) -> 
 // y up from the bottom.
 func place(_ at: String, _ size: CGSize, screen: CGRect, visible area: CGRect) -> CGRect {
   let xy = at.split(separator: ",")
-  if xy.count == 2, let x = Double(xy[0].trimmingCharacters(in: .whitespaces)), let y = Double(xy[1].trimmingCharacters(in: .whitespaces)) {
+  if xy.count == 2, let x = Double(xy[0].trimmingCharacters(in: .whitespaces)),
+    let y = Double(xy[1].trimmingCharacters(in: .whitespaces))
+  {
     return CGRect(x: screen.minX + x, y: screen.maxY - y - size.height, width: size.width, height: size.height)
   }
   let margin: CGFloat = 16
-  let x = at.hasSuffix("left") ? area.minX + margin
-    : (at == "top" || at == "bottom") ? area.midX - size.width / 2
-    : area.maxX - margin - size.width
+  let x =
+    at.hasSuffix("left")
+    ? area.minX + margin
+    : (at == "top" || at == "bottom")
+      ? area.midX - size.width / 2
+      : area.maxX - margin - size.width
   let y = at.hasPrefix("top") ? area.maxY - margin - size.height : area.minY + margin
   return CGRect(x: x, y: y, width: size.width, height: size.height)
 }
@@ -228,6 +237,10 @@ extension RGB {
   init?(hex: String) {
     let digits = hex.hasPrefix("#") ? hex.dropFirst() : Substring(hex)
     guard digits.count == 6, let v = UInt32(digits, radix: 16) else { return nil }
+    self.init(v)
+  }
+
+  init(_ v: UInt32) {
     self.init(r: UInt8(v >> 16 & 0xff), g: UInt8(v >> 8 & 0xff), b: UInt8(v & 0xff))
   }
 }
@@ -242,11 +255,11 @@ struct Look: Equatable, Sendable {
 
 // Without Ghostty: its Claude Light theme, as sessions shot falls back to
 let fallbackLook = Look(
-  background: RGB(hex: "#faf9f5")!, foreground: RGB(hex: "#141413")!,
+  background: RGB(0xfaf9f5), foreground: RGB(0x141413),
   palette: [
-    "#0a0a0a", "#a84b3a", "#2e7c4c", "#8a6220", "#184e95", "#882b4d", "#066049", "#b6b5aa",
-    "#51504d", "#e34a4a", "#639900", "#b87700", "#3886e5", "#d55382", "#199f70", "#e2e1da",
-  ].map { RGB(hex: $0)! },
+    0x0a0a0a, 0xa84b3a, 0x2e7c4c, 0x8a6220, 0x184e95, 0x882b4d, 0x066049, 0xb6b5aa,
+    0x51504d, 0xe34a4a, 0x639900, 0xb87700, 0x3886e5, 0xd55382, 0x199f70, 0xe2e1da,
+  ].map { RGB($0) },
   font: "Menlo")
 
 // Lines of `key = value`, as in Ghostty's config, its theme files and `ghostty +show-config`. The
@@ -263,10 +276,13 @@ func parseLook(_ text: String, into base: Look = fallbackLook) -> Look {
     case "foreground": if let c = RGB(hex: value) { look.foreground = c }
     case "palette":
       let parts = value.split(separator: "=", maxSplits: 1)
-      if parts.count == 2, let n = Int(parts[0]), (0..<16).contains(n), let c = RGB(hex: String(parts[1])) { look.palette[n] = c }
+      if parts.count == 2, let n = Int(parts[0]), (0..<16).contains(n), let c = RGB(hex: String(parts[1])) {
+        look.palette[n] = c
+      }
     case "font-family" where font == nil && !value.isEmpty:
-      font = value.trimmingCharacters(in: CharacterSet(charactersIn: "\""))
-      look.font = font!
+      let family = value.trimmingCharacters(in: CharacterSet(charactersIn: "\""))
+      font = family
+      look.font = family
     case "theme": look.theme = value
     default: break
     }
@@ -383,7 +399,9 @@ func parseScreen(_ text: String) -> [[Span]] {
 
 func apply(_ params: String, to style: inout Style) {
   // ; and : both separate: 38:5:n is 38;5;n
-  let p = params.split(separator: ";", omittingEmptySubsequences: false).flatMap { $0.split(separator: ":", omittingEmptySubsequences: false) }.map { Int($0) }
+  let p = params.split(separator: ";", omittingEmptySubsequences: false).flatMap {
+    $0.split(separator: ":", omittingEmptySubsequences: false)
+  }.map { Int($0) }
   if p.isEmpty || p == [nil] {
     style = Style()
     return
@@ -463,7 +481,10 @@ func ink(_ style: Style, _ look: Look) -> Ink {
 
 struct CardInfo: Codable, Equatable, Sendable {
   var id: String?
-  var kind: String  // window, video, file, pane, camera
+  enum Kind: String, Codable, Sendable {
+    case window, video, file, pane, camera
+  }
+  var kind: Kind
   var window: UInt32?
   var path: String?
   var pane: String?

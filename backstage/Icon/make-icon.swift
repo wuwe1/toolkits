@@ -22,10 +22,10 @@ let image = NSImage(size: NSSize(width: size, height: size), flipped: false) { _
 
   NSGraphicsContext.saveGraphicsState()
   shape.addClip()
-  NSGradient(colors: [
-    NSColor(srgbRed: 0.20, green: 0.21, blue: 0.25, alpha: 1),
-    NSColor(srgbRed: 0.08, green: 0.08, blue: 0.10, alpha: 1),
-  ])!.draw(in: body, angle: -90)
+  NSGradient(
+    starting:
+      NSColor(srgbRed: 0.20, green: 0.21, blue: 0.25, alpha: 1),
+    ending: NSColor(srgbRed: 0.08, green: 0.08, blue: 0.10, alpha: 1))?.draw(in: body, angle: -90)
 
   // The jobs: three rows, a dot and a bar each
   let rows: [(NSColor, CGFloat)] = [
@@ -38,14 +38,16 @@ let image = NSImage(size: NSSize(width: size, height: size), flipped: false) { _
     dot.setFill()
     NSBezierPath(ovalIn: NSRect(x: 300, y: y - 24, width: 48, height: 48)).fill()
     NSColor(white: 1, alpha: 0.82 - CGFloat(i) * 0.18).setFill()
-    NSBezierPath(roundedRect: NSRect(x: 384, y: y - 16, width: 340 * length / 0.62, height: 32), xRadius: 16, yRadius: 16).fill()
+    NSBezierPath(
+      roundedRect: NSRect(x: 384, y: y - 16, width: 340 * length / 0.62, height: 32), xRadius: 16, yRadius: 16
+    ).fill()
   }
 
   // The curtain: a drape on each side, drawn back, and the valance across the top
-  let red = NSGradient(colors: [
-    NSColor(srgbRed: 0.62, green: 0.10, blue: 0.14, alpha: 1),
-    NSColor(srgbRed: 0.34, green: 0.04, blue: 0.07, alpha: 1),
-  ])!
+  let red = NSGradient(
+    starting:
+      NSColor(srgbRed: 0.62, green: 0.10, blue: 0.14, alpha: 1),
+    ending: NSColor(srgbRed: 0.34, green: 0.04, blue: 0.07, alpha: 1))
   for side in [CGFloat(1), -1] {
     let drape = NSBezierPath()
     let edge = side == 1 ? body.minX : body.maxX
@@ -57,7 +59,7 @@ let image = NSImage(size: NSSize(width: size, height: size), flipped: false) { _
       controlPoint2: NSPoint(x: edge + side * 30, y: 330))
     drape.line(to: NSPoint(x: edge, y: body.minY))
     drape.close()
-    red.draw(in: drape, angle: side == 1 ? 0 : 180)
+    red?.draw(in: drape, angle: side == 1 ? 0 : 180)
     // Folds
     NSColor(white: 0, alpha: 0.12).setStroke()
     for f in 1...2 {
@@ -86,10 +88,10 @@ let image = NSImage(size: NSSize(width: size, height: size), flipped: false) { _
       controlPoint2: NSPoint(x: x1 + w * 0.25, y: 755))
   }
   valance.close()
-  red.draw(in: valance, angle: -90)
+  red?.draw(in: valance, angle: -90)
 
   // A soft top light, as on glass
-  NSGradient(colors: [NSColor(white: 1, alpha: 0.10), NSColor(white: 1, alpha: 0)])!
+  NSGradient(starting: NSColor(white: 1, alpha: 0.10), ending: NSColor(white: 1, alpha: 0))?
     .draw(in: NSRect(x: body.minX, y: body.midY, width: body.width, height: body.height / 2), angle: -90)
   NSGraphicsContext.restoreGraphicsState()
 
@@ -99,9 +101,14 @@ let image = NSImage(size: NSSize(width: size, height: size), flipped: false) { _
   return true
 }
 
-let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 1024, pixelsHigh: 1024, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+guard
+  let rep = NSBitmapImageRep(
+    bitmapDataPlanes: nil, pixelsWide: 1024, pixelsHigh: 1024, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+    isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+else { throw CocoaError(.fileWriteUnknown) }
 NSGraphicsContext.saveGraphicsState()
 NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
 image.draw(in: NSRect(x: 0, y: 0, width: 1024, height: 1024))
 NSGraphicsContext.restoreGraphicsState()
-try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: CommandLine.arguments[1]))
+guard let png = rep.representation(using: .png, properties: [:]) else { throw CocoaError(.fileWriteUnknown) }
+try png.write(to: URL(fileURLWithPath: CommandLine.arguments[1]))

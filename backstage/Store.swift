@@ -6,7 +6,7 @@ import Observation
 @MainActor @Observable
 final class Store {
   private(set) var jobs: [Job] = []
-  private(set) var loading = false
+  var loading: Bool { currentRefresh != nil }
   var error: String?
 
   // launchd's own folders; /System's are Apple's and hidden unless asked for
@@ -24,11 +24,16 @@ final class Store {
     didSet { Task { await refresh() } }
   }
 
+  private var currentRefresh: UUID?
+
   func refresh() async {
-    loading = true
-    defer { loading = false }
+    let id = UUID()
+    currentRefresh = id
     let apple = includeApple
-    jobs = await Task.detached { Self.read(includeApple: apple) }.value
+    let result = await Task.detached { Self.read(includeApple: apple) }.value
+    guard id == currentRefresh else { return }
+    jobs = result
+    currentRefresh = nil
   }
 
   nonisolated static func target(_ job: Job) -> String {
@@ -56,7 +61,9 @@ final class Store {
       let known = Set(plists.filter { $0.domain == domain }.map(\.config.label))
       for label in unexplained(list, known: known) where safeLabel(label) {
         let prefix = domain == .user ? "gui/\(getuid())" : "system"
-        if let text = launchctl(["print", "\(prefix)/\(label)"]) { details["\(domain.rawValue)/\(label)"] = parseDetail(text) }
+        if let text = launchctl(["print", "\(prefix)/\(label)"]) {
+          details["\(domain.rawValue)/\(label)"] = parseDetail(text)
+        }
       }
     }
     // Without the folders in /System, Apple's jobs still come in loaded without a plist (sshd, cron)
@@ -104,15 +111,18 @@ final class Store {
     p.executableURL = URL(fileURLWithPath: path)
     p.arguments = args
     let out = Pipe()
-    let err = Pipe()
     p.standardOutput = out
-    p.standardError = err
+    p.standardError = out
     do { try p.run() } catch { return ("", error.localizedDescription) }
     // Read before waiting: a full pipe would block the child forever
     let output = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-    let message = String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
     p.waitUntilExit()
-    return (output, p.terminationStatus == 0 ? nil : message.isEmpty ? "exit \(p.terminationStatus)" : message.trimmingCharacters(in: .whitespacesAndNewlines))
+    return (
+      output,
+      p.terminationStatus == 0
+        ? nil
+        : output.isEmpty ? "exit \(p.terminationStatus)" : output.trimmingCharacters(in: .whitespacesAndNewlines)
+    )
   }
 
   // The arguments are labels that passed safeLabel and fixed words, so quoting them is enough

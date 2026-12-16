@@ -32,25 +32,31 @@ import AppKit
 // ScreenCaptureKit exits, the system cuts off the streams of every other process of the same app
 // (the terminal) with error -3805, so the stack's windows went dark after each command
 func windows() -> [Window] {
-  let infos = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+  let infos =
+    CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
   var apps: [pid_t: (bundleId: String?, names: [String])] = [:]
   return infos.compactMap { info in
-    guard info[kCGWindowLayer as String] as? Int == 0, let pid = info[kCGWindowOwnerPID as String] as? pid_t, pid != getpid(),
+    guard info[kCGWindowLayer as String] as? Int == 0, let pid = info[kCGWindowOwnerPID as String] as? pid_t,
+      pid != getpid(),
       let id = info[kCGWindowNumber as String] as? UInt32,
-      let bounds = info[kCGWindowBounds as String] as? NSDictionary, let rect = CGRect(dictionaryRepresentation: bounds),
+      let bounds = info[kCGWindowBounds as String] as? NSDictionary,
+      let rect = CGRect(dictionaryRepresentation: bounds),
       rect.width > 80, rect.height > 80
     else { return nil }
     if apps[pid] == nil {
       let app = NSRunningApplication(processIdentifier: pid)
       // infoDictionary is the bundle's own, unlocalized: Finder, not 访达
       let plist = app?.bundleURL.flatMap { Bundle(url: $0)?.infoDictionary } ?? [:]
-      let names = [app?.localizedName, plist["CFBundleName"] as? String, plist["CFBundleDisplayName"] as? String,
-        app?.bundleURL?.deletingPathExtension().lastPathComponent]
+      let names = [
+        app?.localizedName, plist["CFBundleName"] as? String, plist["CFBundleDisplayName"] as? String,
+        app?.bundleURL?.deletingPathExtension().lastPathComponent,
+      ]
       apps[pid] = (app?.bundleIdentifier, names.compactMap { $0 })
     }
     return Window(
       id: id, app: info[kCGWindowOwnerName as String] as? String ?? "", bundleId: apps[pid]?.bundleId,
-      title: info[kCGWindowName as String] as? String ?? "", onScreen: info[kCGWindowIsOnscreen as String] as? Bool ?? false,
+      title: info[kCGWindowName as String] as? String ?? "",
+      onScreen: info[kCGWindowIsOnscreen as String] as? Bool ?? false,
       width: Int(rect.width), height: Int(rect.height), names: apps[pid]?.names ?? [])
   }
 }
@@ -60,19 +66,13 @@ struct CameraEntry: Encodable {
 }
 
 // Asked here, in the terminal's process, so a refusal is reported; the panel has no terminal
-func cameraAccess() -> String? {
+func cameraAccess() async -> String? {
   var status = AVCaptureDevice.authorizationStatus(for: .video)
   if status == .notDetermined {
-    final class Box: @unchecked Sendable { var granted = false }
-    let box = Box(), done = DispatchSemaphore(value: 0)
-    AVCaptureDevice.requestAccess(for: .video) { ok in
-      box.granted = ok
-      done.signal()
-    }
-    done.wait()
-    status = box.granted ? .authorized : .denied
+    status = await AVCaptureDevice.requestAccess(for: .video) ? .authorized : .denied
   }
-  return status == .authorized ? nil : "no camera access; allow the terminal app in System Settings > Privacy & Security > Camera"
+  return status == .authorized
+    ? nil : "no camera access; allow the terminal app in System Settings > Privacy & Security > Camera"
 }
 
 // A request to the stack; `start` starts it when none runs. nil when there is no stack. A card
@@ -111,33 +111,46 @@ struct Listing: Encodable {
   var windows: [Window]?, windowsError: String?
 }
 
-func run(_ command: Command, _ placement: Placement) -> Int32 {
+func run(_ command: Command, _ placement: Placement) async -> Int32 {
   switch command {
   case .list:
     let reply = ask(.list)
-    var out = Listing(stack: reply?.stack ?? [], camera: reply?.camera, cameras: cameraDevices().map { CameraEntry(id: $0.uniqueID, name: $0.localizedName) })
+    var out = Listing(
+      stack: reply?.stack ?? [], camera: reply?.camera,
+      cameras: cameraDevices().map { CameraEntry(id: $0.uniqueID, name: $0.localizedName) })
     // without Screen Recording, windows have no titles and cannot be mirrored
-    if CGPreflightScreenCaptureAccess() { out.windows = windows() } else { out.windowsError = "cannot see windows; \(screenRecording)" }
+    if CGPreflightScreenCaptureAccess() {
+      out.windows = windows()
+    } else {
+      out.windowsError = "cannot see windows; \(screenRecording)"
+    }
     output(out)
     return 0
   case .window(let query):
-    guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else { return fail("cannot see windows; \(screenRecording)") }
+    guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
+      return fail("cannot see windows; \(screenRecording)")
+    }
     guard let w = find(windows(), query) else { return fail("no window matches '\(query)'; peek list shows them") }
-    guard w.onScreen else { return fail("window \(w.id) is minimized or on another Space; it must be on screen, behind others is fine") }
-    let card = CardInfo(kind: "window", window: w.id, app: w.app, bundleId: w.bundleId, title: w.title, width: w.width, height: w.height)
+    guard w.onScreen else {
+      return fail("window \(w.id) is minimized or on another Space; it must be on screen, behind others is fine")
+    }
+    let card = CardInfo(
+      kind: .window, window: w.id, app: w.app, bundleId: w.bundleId, title: w.title, width: w.width, height: w.height)
     return answer(ask(.add(card, placement), start: true)) { output($0.card) }
   case .video(let arg):
     let url = arg.contains("://") ? URL(string: arg) : URL(fileURLWithPath: (arg as NSString).standardizingPath)
     guard let url else { return fail("'\(arg)' is not a file or URL") }
     if url.isFileURL && !FileManager.default.fileExists(atPath: url.path) { return fail("no such file: \(url.path)") }
-    return answer(ask(.add(CardInfo(kind: "video", url: url.absoluteString), placement), start: true)) { output($0.card) }
+    return answer(ask(.add(CardInfo(kind: .video, url: url.absoluteString), placement), start: true)) {
+      output($0.card)
+    }
   case .file(let arg):
     let path = URL(fileURLWithPath: (arg as NSString).expandingTildeInPath).standardizedFileURL.path
     guard FileManager.default.fileExists(atPath: path) else { return fail("no such file: \(path)") }
-    let card = CardInfo(kind: "file", path: path, title: (path as NSString).lastPathComponent)
+    let card = CardInfo(kind: .file, path: path, title: (path as NSString).lastPathComponent)
     return answer(ask(.add(card, placement), start: true)) { output($0.card) }
   case .pane(let id):
-    return answer(ask(.add(CardInfo(kind: "pane", pane: id), placement), start: true)) { output($0.card) }
+    return answer(ask(.add(CardInfo(kind: .pane, pane: id), placement), start: true)) { output($0.card) }
   case .front(let id):
     return answer(ask(.front(id))) { output(["stack": $0.stack ?? []]) }
   case .order(let ids):
@@ -146,10 +159,15 @@ func run(_ command: Command, _ placement: Placement) -> Int32 {
     return answer(ask(.fan(on))) { output(["fanned": $0.fanned ?? on]) }
   case .camera(let query):
     let all = cameraDevices()
-    let device = query.map { q in all.first { $0.uniqueID == q } ?? all.first { $0.localizedName.localizedCaseInsensitiveContains(q) } }
+    let device =
+      query.map { q in
+        all.first { $0.uniqueID == q } ?? all.first { $0.localizedName.localizedCaseInsensitiveContains(q) }
+      }
       ?? all.first { $0.deviceType == .builtInWideAngleCamera } ?? all.first
-    guard let device else { return fail(query.map { "no camera matches '\($0)'; peek list shows them" } ?? "no camera found") }
-    if let denied = cameraAccess() { return fail(denied) }
+    guard let device else {
+      return fail(query.map { "no camera matches '\($0)'; peek list shows them" } ?? "no camera found")
+    }
+    if let denied = await cameraAccess() { return fail(denied) }
     return answer(ask(.camera(id: device.uniqueID, placement), start: true)) { output($0.camera) }
   case .close(let id):
     let reply = ask(.close(id))
@@ -160,11 +178,11 @@ func run(_ command: Command, _ placement: Placement) -> Int32 {
 
 @main
 struct Peek {
-  @MainActor static func main() {
+  @MainActor static func main() async {
     let args = Array(CommandLine.arguments.dropFirst())
     if args == ["--serve-stack"] { exit(serveStack()) }
     switch parse(args) {
-    case .success(let (command, placement)): exit(run(command, placement))
+    case .success(let (command, placement)): exit(await run(command, placement))
     case .failure(.message(let message)): exit(fail(message))
     case .failure(.usage):
       FileHandle.standardError.write(Data((usage + "\n").utf8))

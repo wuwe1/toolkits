@@ -15,7 +15,8 @@ struct StackView: View {
   let stack: Stack
 
   var body: some View {
-    let layout = stack.fanned
+    let layout =
+      stack.fanned
       ? AnyLayout(VStackLayout(alignment: stack.right ? .trailing : .leading, spacing: 10))
       : AnyLayout(ZStackLayout(alignment: stack.bottom ? .bottom : .top))
     // the front card nearest the edge the stack sits at
@@ -44,13 +45,17 @@ struct CardView: View {
   var body: some View {
     let behind = CGFloat(min(index, 3))
     // piled up, every card takes the front card's size, so one tall card behind cannot stretch the pile
-    let size = stack.fanned
+    let size =
+      stack.fanned
       ? stack.spreadSizes[index]
       : fitted(stack.cards.first?.aspect ?? card.aspect, in: stack.width)
     Live(picture: card.picture)
       .frame(width: size.width, height: size.height)
       // the shadow comes from a still shape, not from the moving picture above it
-      .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.black).shadow(color: .black.opacity(0.3), radius: 6, y: 2))
+      .background(
+        RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.black).shadow(
+          color: .black.opacity(0.3), radius: 6, y: 2)
+      )
       .overlay {
         // piled up, the front card carries the whole stack
         if !stack.fanned && index == 0 { Handle(stack: stack, card: card) }
@@ -58,7 +63,9 @@ struct CardView: View {
       // × at the top corner on the screen edge's side, the grip at the corner facing into the screen
       .overlay(alignment: stack.right ? .topTrailing : .topLeading) {
         if card.hovering && (stack.fanned || index == 0) {
-          Button { stack.close(card) } label: {
+          Button {
+            stack.close(card)
+          } label: {
             Image(systemName: "xmark")
               .font(.system(size: 10, weight: .bold))
               .foregroundStyle(.white)
@@ -66,10 +73,14 @@ struct CardView: View {
               .background(.black.opacity(0.6), in: Circle())
           }
           .buttonStyle(.plain)
+          .accessibilityLabel("Close card")
+          .help("Close card")
           .padding(8)
         }
       }
-      .overlay(alignment: Alignment(horizontal: stack.right ? .leading : .trailing, vertical: stack.bottom ? .top : .bottom)) {
+      .overlay(
+        alignment: Alignment(horizontal: stack.right ? .leading : .trailing, vertical: stack.bottom ? .top : .bottom)
+      ) {
         if card.hovering && index == 0 { Grip(stack: stack) }
       }
       .scaleEffect(stack.fanned ? 1 : 1 - shrink * behind, anchor: stack.bottom ? .top : .bottom)
@@ -77,6 +88,11 @@ struct CardView: View {
       .opacity(stack.fanned || index <= 3 ? 1 : 0)
       .zIndex(Double(-index))
       .onHover { card.hovering = $0 }
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel(card.info.title ?? card.info.kind.rawValue)
+      .accessibilityAction { stack.order([card]) }
+      .accessibilityAction(named: "Bring forward") { stack.bringForward(card) }
+      .accessibilityAction(named: "Close") { stack.close(card) }
       .onTapGesture(count: 2) { stack.bringForward(card) }
       .onTapGesture { stack.order([card]) }
   }

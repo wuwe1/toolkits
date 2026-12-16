@@ -2,8 +2,8 @@
 import CoreGraphics
 import Foundation
 
-nonisolated(unsafe) var failures = 0
-func expect<T: Equatable>(_ got: T, _ want: T, _ what: String, line: Int = #line) {
+var failures = 0
+@MainActor func expect<T: Equatable>(_ got: T, _ want: T, _ what: String, line: Int = #line) {
   if got != want {
     failures += 1
     print("✗ line \(line): \(what)\n  got  \(got)\n  want \(want)")
@@ -28,16 +28,32 @@ expect(command("pane"), nil, "pane needs an id")
 if case .success(let (c, p)) = parsed("window --at top-left Chrome --size 320") {
   expect(c, .window("Chrome"), "options go anywhere")
   expect(p, Placement(at: "top-left", size: 320), "--at and --size")
-} else { expect(true, false, "options go anywhere") }
-expect(parsed("window x --size 10").map { _ in 0 }, .failure(.message("--size takes a number of points, 80 or more, not '10'")), "too small")
-expect(parsed("window x --at middle").map { _ in 0 }, .failure(.message("--at takes top-left, top, top-right, bottom-left, bottom, bottom-right or X,Y like 900,120, not 'middle'")), "no such position")
+} else {
+  expect(true, false, "options go anywhere")
+}
+expect(
+  parsed("window x --size 10").map { _ in 0 },
+  .failure(.message("--size takes a number of points, 80 or more, not '10'")), "too small")
+expect(
+  parsed("window x --at middle").map { _ in 0 },
+  .failure(
+    .message("--at takes top-left, top, top-right, bottom-left, bottom, bottom-right or X,Y like 900,120, not 'middle'")
+  ), "no such position")
 expect(parsed("window x --at 900,120").map { $0.1.at }, .success("900,120"), "X,Y")
 
 // Picking a window
-let finder = Window(id: 10, app: "访达", bundleId: "com.apple.finder", title: "下载", onScreen: true, width: 900, height: 600, names: ["访达", "Finder"])
-let safari = Window(id: 20, app: "Safari", bundleId: "com.apple.Safari", title: "Apple", onScreen: true, width: 800, height: 600, names: ["Safari"])
-let chrome = Window(id: 30, app: "Google Chrome", bundleId: "com.google.Chrome", title: "Safari vs Chrome", onScreen: true, width: 1500, height: 900, names: ["Google Chrome", "Chrome"])
-let hidden = Window(id: 40, app: "Google Chrome", bundleId: "com.google.Chrome", title: "big", onScreen: false, width: 3000, height: 2000, names: ["Google Chrome"])
+let finder = Window(
+  id: 10, app: "访达", bundleId: "com.apple.finder", title: "下载", onScreen: true, width: 900, height: 600,
+  names: ["访达", "Finder"])
+let safari = Window(
+  id: 20, app: "Safari", bundleId: "com.apple.Safari", title: "Apple", onScreen: true, width: 800, height: 600,
+  names: ["Safari"])
+let chrome = Window(
+  id: 30, app: "Google Chrome", bundleId: "com.google.Chrome", title: "Safari vs Chrome", onScreen: true, width: 1500,
+  height: 900, names: ["Google Chrome", "Chrome"])
+let hidden = Window(
+  id: 40, app: "Google Chrome", bundleId: "com.google.Chrome", title: "big", onScreen: false, width: 3000, height: 2000,
+  names: ["Google Chrome"])
 let all = [finder, safari, chrome, hidden]
 for (query, want) in [("Finder", 10), ("finder", 10), ("访达", 10), ("com.apple.finder", 10), ("20", 20)] {
   expect(find(all, query)?.id, UInt32(want), "'\(query)' finds window \(want)")
@@ -53,11 +69,19 @@ expect(find(all, "99")?.id, nil, "an id that is not there")
 // Geometry
 expect(fitted(CGSize(width: 1600, height: 900), in: 480), CGSize(width: 480, height: 270), "wide")
 expect(fitted(CGSize(width: 900, height: 1600), in: 480), CGSize(width: 270, height: 480), "tall")
-expect(fitted(CGSize(width: 1000, height: 1000), inside: CGSize(width: 480, height: 270)), CGSize(width: 270, height: 270), "a square in a wide box")
+expect(
+  fitted(CGSize(width: 1000, height: 1000), inside: CGSize(width: 480, height: 270)), CGSize(width: 270, height: 270),
+  "a square in a wide box")
 let screen = CGRect(x: 0, y: 0, width: 1512, height: 982), visible = CGRect(x: 0, y: 0, width: 1512, height: 949)
-expect(place("bottom-right", CGSize(width: 100, height: 50), screen: screen, visible: visible), CGRect(x: 1396, y: 16, width: 100, height: 50), "bottom-right")
-expect(place("top-left", CGSize(width: 100, height: 50), screen: screen, visible: visible), CGRect(x: 16, y: 883, width: 100, height: 50), "top-left")
-expect(place("900,120", CGSize(width: 100, height: 50), screen: screen, visible: visible), CGRect(x: 900, y: 812, width: 100, height: 50), "X,Y from the top-left")
+expect(
+  place("bottom-right", CGSize(width: 100, height: 50), screen: screen, visible: visible),
+  CGRect(x: 1396, y: 16, width: 100, height: 50), "bottom-right")
+expect(
+  place("top-left", CGSize(width: 100, height: 50), screen: screen, visible: visible),
+  CGRect(x: 16, y: 883, width: 100, height: 50), "top-left")
+expect(
+  place("900,120", CGSize(width: 100, height: 50), screen: screen, visible: visible),
+  CGRect(x: 900, y: 812, width: 100, height: 50), "X,Y from the top-left")
 expect(pixels(CGSize(width: 480, height: 270.2), scale: 2).width, 960, "pixels")
 expect(pixels(CGSize(width: 480, height: 270.2), scale: 2).height, 541, "pixels round up")
 
@@ -70,15 +94,22 @@ expect(tier(index: 0, fanned: true, seen: false), .still, "nothing while the sta
 
 // What the command and the stack say
 let requests: [Request] = [
-  .add(CardInfo(kind: "window", window: 7, app: "访达", bundleId: "com.apple.finder", title: "t", width: 1, height: 2), Placement(at: "top", size: 300)),
-  .add(CardInfo(kind: "video", url: "https://x/y.m3u8"), Placement()),
-  .camera(id: "uid", Placement()), .list, .front("c1"), .order(["c2", "c1"]), .fan(false), .close(nil), .close("camera"),
+  .add(
+    CardInfo(kind: .window, window: 7, app: "访达", bundleId: "com.apple.finder", title: "t", width: 1, height: 2),
+    Placement(at: "top", size: 300)),
+  .add(CardInfo(kind: .video, url: "https://x/y.m3u8"), Placement()),
+  .camera(id: "uid", Placement()), .list, .front("c1"), .order(["c2", "c1"]), .fan(false), .close(nil),
+  .close("camera"),
 ]
 for r in requests { expect(decode(Request.self, encode(r)), r, "\(r) survives the socket") }
-let reply = Reply(card: CardInfo(id: "c1", kind: "video", url: "https://a/b"))
+expect(decode(CardInfo.self, Data(#"{"kind":"bogus"}"#.utf8)), nil, "unknown card kinds cannot launch a video")
+let reply = Reply(card: CardInfo(id: "c1", kind: .video, url: "https://a/b"))
 expect(decode(Reply.self, encode(reply)), reply, "a reply survives the socket")
-expect(String(decoding: encode(CardInfo(id: "c1", kind: "video", url: "https://a/b")), as: UTF8.self), #"{"id":"c1","kind":"video","url":"https://a/b"}"#, "unset fields are left out, slashes as they are")
-expect(String(decoding: encode(finder), as: UTF8.self).contains("names"), false, "a window's other names are not printed")
+expect(
+  String(decoding: encode(CardInfo(id: "c1", kind: .video, url: "https://a/b")), as: UTF8.self),
+  #"{"id":"c1","kind":"video","url":"https://a/b"}"#, "unset fields are left out, slashes as they are")
+expect(
+  String(decoding: encode(finder), as: UTF8.self).contains("names"), false, "a window's other names are not printed")
 
 // Spread out
 let wide = CGSize(width: 16, height: 9), tall = CGSize(width: 9, height: 16)
@@ -91,18 +122,32 @@ for (aspects, room) in [
   let sizes = spread(aspects, width: 480, room: room, gap: 10)
   let piled = fitted(aspects[0], in: 480)
   expect(sizes[0], piled, "the front card keeps its piled-up size")
-  let box = CGSize(width: sizes.map(\.width).max()!, height: sizes.map(\.height).reduce(0, +) + 10 * CGFloat(sizes.count - 1))
-  expect(box.width >= piled.width && box.height >= piled.height + strips(aspects.count), true, "spread out covers piled up: \(aspects.count) cards")
+  let box = CGSize(
+    width: sizes.map(\.width).max() ?? 0, height: sizes.map(\.height).reduce(0, +) + 10 * CGFloat(sizes.count - 1))
+  expect(
+    box.width >= piled.width && box.height >= piled.height + strips(aspects.count), true,
+    "spread out covers piled up: \(aspects.count) cards")
   if aspects.count < 6 { expect(box.height <= room.height, true, "fits the room: \(aspects.count) cards") }
 }
 
 // Dragging the front card's inner corner
-expect(resized(480, aspect: wide, by: CGSize(width: -48, height: 0), right: true, bottom: true), 528, "stack at bottom-right: left grows it")
-expect(resized(480, aspect: wide, by: CGSize(width: 48, height: 0), right: true, bottom: true), 432, "and right shrinks it")
-expect(resized(480, aspect: wide, by: CGSize(width: 0, height: -27), right: true, bottom: true), 528, "up grows it, the shape kept")
-expect(resized(480, aspect: wide, by: CGSize(width: 48, height: 27), right: false, bottom: false), 528, "stack at top-left: down-right grows it")
-expect(resized(480, aspect: wide, by: CGSize(width: 2000, height: 0), right: true, bottom: true), 80, "never smaller than 80")
-expect(resized(480, aspect: tall, by: CGSize(width: -5000, height: 0), right: true, bottom: true), 1600, "never larger than 1600")
+expect(
+  resized(480, aspect: wide, by: CGSize(width: -48, height: 0), right: true, bottom: true), 528,
+  "stack at bottom-right: left grows it")
+expect(
+  resized(480, aspect: wide, by: CGSize(width: 48, height: 0), right: true, bottom: true), 432, "and right shrinks it")
+expect(
+  resized(480, aspect: wide, by: CGSize(width: 0, height: -27), right: true, bottom: true), 528,
+  "up grows it, the shape kept")
+expect(
+  resized(480, aspect: wide, by: CGSize(width: 48, height: 27), right: false, bottom: false), 528,
+  "stack at top-left: down-right grows it")
+expect(
+  resized(480, aspect: wide, by: CGSize(width: 2000, height: 0), right: true, bottom: true), 80, "never smaller than 80"
+)
+expect(
+  resized(480, aspect: tall, by: CGSize(width: -5000, height: 0), right: true, bottom: true), 1600,
+  "never larger than 1600")
 
 // The terminal's look
 let shown = """
@@ -115,7 +160,11 @@ let shown = """
   palette = 16=#ffffff
   theme = light:Claude Light,dark:Claude Dark
   """
-let look = parseLook(shown, into: Look(background: RGB(r: 0, g: 0, b: 0), foreground: RGB(r: 255, g: 255, b: 255), palette: Array(repeating: RGB(r: 1, g: 1, b: 1), count: 16), font: "Menlo"))
+let look = parseLook(
+  shown,
+  into: Look(
+    background: RGB(r: 0, g: 0, b: 0), foreground: RGB(r: 255, g: 255, b: 255),
+    palette: Array(repeating: RGB(r: 1, g: 1, b: 1), count: 16), font: "Menlo"))
 expect(look.font, "Ioskeley Mono Term", "the first font-family, unquoted")
 expect(look.background, RGB(r: 0xfa, g: 0xf9, b: 0xf5), "background")
 expect(look.foreground, RGB(r: 0x14, g: 0x14, b: 0x13), "a color without #")
@@ -132,18 +181,28 @@ let esc = "\u{1B}"
 let rows = parseScreen("\r\nab\(esc)[1;38;5;7mcd\(esc)[0m e\r\n\(esc)[48;2;1;2;3m中x\(esc)]0;title\u{07}y\r\n")
 expect(rows.count, 3, "rows, the last line ending adds none")
 expect(rows[0], [], "an empty row")
-expect(rows[1], [
-  Span(text: "ab", style: Style(), column: 0),
-  Span(text: "cd", style: Style(fg: .index(7), bold: true), column: 2),
-  Span(text: " e", style: Style(), column: 4),
-], "bold and a 256 color, then reset")
-expect(rows[2], [Span(text: "中xy", style: Style(bg: .rgb(RGB(r: 1, g: 2, b: 3))), column: 0)], "true color; OSC dropped")
+expect(
+  rows[1],
+  [
+    Span(text: "ab", style: Style(), column: 0),
+    Span(text: "cd", style: Style(fg: .index(7), bold: true), column: 2),
+    Span(text: " e", style: Style(), column: 4),
+  ], "bold and a 256 color, then reset")
+expect(
+  rows[2], [Span(text: "中xy", style: Style(bg: .rgb(RGB(r: 1, g: 2, b: 3))), column: 0)], "true color; OSC dropped")
 expect(parseScreen("中x\(esc)[31my")[0].last?.column, 3, "a CJK character takes two columns")
-expect(parseScreen("\(esc)[38:2::10:20:30mz")[0].first?.style.fg, .rgb(RGB(r: 10, g: 20, b: 30)), "colons, with an empty color space")
-expect(parseScreen("\(esc)[2;3;4;7;91;104mz\(esc)[22;23;24;27;39;49mw")[0].map(\.style), [
-  Style(fg: .index(9), bg: .index(12), dim: true, italic: true, underline: true, reverse: true), Style(),
-], "every attribute on, then each off")
-expect(parseScreen("a\(esc)[2Kb\tc")[0], [Span(text: "ab", style: Style(), column: 0), Span(text: "c", style: Style(), column: 8)], "other escapes dropped; a tab")
+expect(
+  parseScreen("\(esc)[38:2::10:20:30mz")[0].first?.style.fg, .rgb(RGB(r: 10, g: 20, b: 30)),
+  "colons, with an empty color space")
+expect(
+  parseScreen("\(esc)[2;3;4;7;91;104mz\(esc)[22;23;24;27;39;49mw")[0].map(\.style),
+  [
+    Style(fg: .index(9), bg: .index(12), dim: true, italic: true, underline: true, reverse: true), Style(),
+  ], "every attribute on, then each off")
+expect(
+  parseScreen("a\(esc)[2Kb\tc")[0],
+  [Span(text: "ab", style: Style(), column: 0), Span(text: "c", style: Style(), column: 8)],
+  "other escapes dropped; a tab")
 expect(cells("a"), 1, "a letter")
 expect(cells("界"), 2, "CJK")
 expect(cells("✳️"), 2, "an emoji")
@@ -151,7 +210,9 @@ expect(cells("—"), 1, "an ambiguous dash is narrow")
 expect(resolve(.index(1), fallbackLook), fallbackLook.palette[1], "the terminal's own red")
 expect(resolve(.index(196), fallbackLook), RGB(r: 255, g: 0, b: 0), "the cube")
 expect(resolve(.index(244), fallbackLook), RGB(r: 128, g: 128, b: 128), "the grays")
-expect(ink(Style(reverse: true), fallbackLook), Ink(fg: fallbackLook.background, bg: fallbackLook.foreground, alpha: 1), "reverse with default colors")
+expect(
+  ink(Style(reverse: true), fallbackLook), Ink(fg: fallbackLook.background, bg: fallbackLook.foreground, alpha: 1),
+  "reverse with default colors")
 expect(ink(Style(fg: .index(2), dim: true), fallbackLook).alpha, 0.5, "dim")
 
 print(failures == 0 ? "✓ all passed" : "\(failures) failed")

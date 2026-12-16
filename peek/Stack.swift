@@ -21,12 +21,14 @@ let spring = Animation.spring(duration: 0.32, bounce: 0.12)
 final class Capture: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
   let picture: CALayer
   let queue = DispatchQueue(label: "peek.capture", qos: .userInteractive)
-  var stream: SCStream!  // set once, before capture starts
   let onShape: @Sendable (CGSize) -> Void
   let onStop: @Sendable () -> Void
   private var shape: CGSize  // on the queue only
 
-  init(picture: CALayer, shape: CGSize, onShape: @escaping @Sendable (CGSize) -> Void, onStop: @escaping @Sendable () -> Void) {
+  init(
+    picture: CALayer, shape: CGSize, onShape: @escaping @Sendable (CGSize) -> Void,
+    onStop: @escaping @Sendable () -> Void
+  ) {
     self.picture = picture
     self.shape = shape
     self.onShape = onShape
@@ -35,12 +37,15 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Send
 
   func stream(_ stream: SCStream, didOutputSampleBuffer buffer: CMSampleBuffer, of type: SCStreamOutputType) {
     guard type == .screen,
-      let info = (CMSampleBufferGetSampleAttachmentsArray(buffer, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]])?.first,
+      let info =
+        (CMSampleBufferGetSampleAttachmentsArray(buffer, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]])?
+        .first,
       let status = info[.status] as? Int, SCFrameStatus(rawValue: status) == .complete,
       let image = buffer.imageBuffer, let surface = CVPixelBufferGetIOSurface(image)?.takeUnretainedValue()
     else { return }  // an idle frame: nothing changed
     // The window took another shape: drawn into the old one it would be letterboxed
-    if let rect = info[.contentRect].flatMap({ CGRect(dictionaryRepresentation: $0 as! CFDictionary) }), rect.width > 0, rect.height > 0,
+    if let values = info[.contentRect] as? NSDictionary, let rect = CGRect(dictionaryRepresentation: values),
+      rect.width > 0, rect.height > 0,
       abs(rect.width / rect.height - shape.width / shape.height) > 0.02 * shape.width / shape.height
     {
       shape = rect.size
@@ -63,7 +68,7 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Send
   var aspect: CGSize
   // Not @State in the view: SwiftUI's macros need a plugin that comes only with Xcode
   var hovering = false
-  @ObservationIgnored var capture: Capture?
+  @ObservationIgnored var capture: (stream: SCStream, output: Capture)?
   @ObservationIgnored var player: AVPlayer?
   @ObservationIgnored var feed: PaneFeed?
   @ObservationIgnored var preview: FilePreview?
@@ -94,7 +99,9 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Send
     preview?.tune(tier, pixels: pixels)
     if let player {
       player.isMuted = !front
-      if tier == .live { player.currentItem?.preferredMaximumResolution = CGSize(width: pixels.width, height: pixels.height) }
+      if tier == .live {
+        player.currentItem?.preferredMaximumResolution = CGSize(width: pixels.width, height: pixels.height)
+      }
       let play = tier != .still && !paused
       if play && player.rate == 0 { player.play() } else if !play && player.rate != 0 { player.pause() }
     }
@@ -102,7 +109,7 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Send
 
   func stop() {
     if let capture {
-      try? capture.stream.removeStreamOutput(capture, type: .screen)
+      try? capture.stream.removeStreamOutput(capture.output, type: .screen)
       capture.stream.stopCapture(completionHandler: nil)
     }
     capture = nil
@@ -162,13 +169,13 @@ final class Tracker: NSResponder {
   @ObservationIgnored var region = CGRect.null
   @ObservationIgnored var camera: CameraWindow?
   @ObservationIgnored let panel: StackPanel
-  @ObservationIgnored var host: NSHostingView<StackView>!
   @ObservationIgnored let tracker = Tracker()
   @ObservationIgnored var monitor: Any?
   @ObservationIgnored var signals: [DispatchSourceSignal] = []
 
   override init() {
-    panel = StackPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    panel = StackPanel(
+      contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     super.init()
     panel.isOpaque = false
     panel.backgroundColor = .clear
@@ -178,13 +185,15 @@ final class Tracker: NSResponder {
     panel.level = .floating
     panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
     panel.delegate = self
-    host = NSHostingView(rootView: StackView(stack: self))
+    let host = NSHostingView(rootView: StackView(stack: self))
     // The panel keeps the size it needs spread out, piled up too, so it never resizes while
     // SwiftUI animates between the two
     host.sizingOptions = []
     panel.contentView = host
     tracker.moved = { [weak self] in self?.track() }
-    host.addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: tracker))
+    host.addTrackingArea(
+      NSTrackingArea(
+        rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: tracker))
     // While the panel lets the mouse through, its moves go to other apps
     monitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] _ in
       MainActor.assumeIsolated { self?.track() }
@@ -243,7 +252,8 @@ final class Tracker: NSResponder {
 
   // Spread out, each card's size, front first
   var spreadSizes: [CGSize] {
-    spread(cards.map(\.aspect), width: width, room: screen(at: anchor).visibleFrame.insetBy(dx: pad, dy: pad).size, gap: 10)
+    spread(
+      cards.map(\.aspect), width: width, room: screen(at: anchor).visibleFrame.insetBy(dx: pad, dy: pad).size, gap: 10)
   }
 
   // Big enough for the stack piled up and spread out, anchored at its corner
@@ -251,10 +261,15 @@ final class Tracker: NSResponder {
     guard let front = cards.first else { return }
     let piled = fitted(front.aspect, in: width)
     let column = spreadSizes
-    let spread = CGSize(width: column.map(\.width).max() ?? 0, height: column.map(\.height).reduce(0, +) + 10 * CGFloat(cards.count - 1))
-    let size = CGSize(width: max(piled.width, spread.width) + 2 * pad, height: max(piled.height + strips(cards.count), spread.height) + 2 * pad)
+    let spread = CGSize(
+      width: column.map(\.width).max() ?? 0, height: column.map(\.height).reduce(0, +) + 10 * CGFloat(cards.count - 1))
+    let size = CGSize(
+      width: max(piled.width, spread.width) + 2 * pad,
+      height: max(piled.height + strips(cards.count), spread.height) + 2 * pad)
     let area = screen(at: anchor).visibleFrame
-    var frame = NSRect(x: right ? anchor.x - size.width : anchor.x, y: bottom ? anchor.y : anchor.y - size.height, width: size.width, height: size.height)
+    var frame = NSRect(
+      x: right ? anchor.x - size.width : anchor.x, y: bottom ? anchor.y : anchor.y - size.height, width: size.width,
+      height: size.height)
     frame.origin.x = max(min(frame.minX, area.maxX - size.width), area.minX)
     frame.origin.y = max(min(frame.minY, area.maxY - size.height), area.minY)
     if frame != panel.frame { panel.setFrame(frame, display: false) }
@@ -289,7 +304,8 @@ final class Tracker: NSResponder {
     let front = cards.first?.aspect ?? CGSize(width: 16, height: 9)
     let spread = spreadSizes
     for (i, card) in cards.enumerated() {
-      let size = fanned ? spread[i] : fitted(card.aspect, inside: fitted(front, in: width * (1 - shrink * CGFloat(min(i, 3)))))
+      let size =
+        fanned ? spread[i] : fitted(card.aspect, inside: fitted(front, in: width * (1 - shrink * CGFloat(min(i, 3)))))
       card.tune(tier(index: i, fanned: fanned, seen: seen), pixels: pixels(size, scale: scale), front: i == 0)
     }
   }
@@ -405,11 +421,11 @@ final class Tracker: NSResponder {
     let tier: Tier = .live
     let config = configuration(tier, pixels(fitted(window.frame.size, in: width), scale: scale))
     card.tuned = "\(tier) \(config.width)x\(config.height)"
-    let stream = SCStream(filter: SCContentFilter(desktopIndependentWindow: window), configuration: config, delegate: capture)
-    capture.stream = stream
+    let stream = SCStream(
+      filter: SCContentFilter(desktopIndependentWindow: window), configuration: config, delegate: capture)
     try stream.addStreamOutput(capture, type: .screen, sampleHandlerQueue: capture.queue)
     try await stream.startCapture()
-    card.capture = capture
+    card.capture = (stream, capture)
     return card
   }
 
@@ -471,7 +487,8 @@ final class Tracker: NSResponder {
     let found = await Task.detached { () -> Found in
       var f = Found(look: known ?? currentLook(dark: dark))
       guard let data = herdr(["pane", "get", id]),
-        let pane = ((try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["result"] as? [String: Any])?["pane"] as? [String: Any]
+        let pane = ((try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["result"] as? [String: Any])?[
+          "pane"] as? [String: Any]
       else { return f }
       f.known = true
       f.agent = pane["agent"] as? String
@@ -481,7 +498,9 @@ final class Tracker: NSResponder {
     }.value
     let look = found.look
     self.look = look
-    guard found.known else { throw Failure("herdr knows no pane '\(id)', or herdr is not running; herdr pane list shows them") }
+    guard found.known else {
+      throw Failure("herdr knows no pane '\(id)', or herdr is not running; herdr pane list shows them")
+    }
     guard let grid = found.grid else { throw Failure("herdr gives no size for pane '\(id)'") }
     var info = info
     info.agent = found.agent
@@ -489,24 +508,25 @@ final class Tracker: NSResponder {
     let picture = CALayer()
     picture.contentsGravity = .resizeAspect
     picture.backgroundColor = cgColor(look.background)
-    nonisolated(unsafe) weak var later: Card?
+    let card = newCard(info, picture: picture, aspect: .zero)
     let feed = PaneFeed(
       pane: id, grid: grid, look: look, picture: picture,
-      onGrid: { [weak self] size in
+      onGrid: { [weak self, weak card] size in
         Task { @MainActor in
-          later?.aspect = size
+          card?.aspect = size
           self?.reshaped()
         }
       },
-      onGone: { [weak self] in
-        Task { @MainActor in if let card = later { self?.close(card) } }
+      onGone: { [weak self, weak card] in
+        Task { @MainActor in if let card { self?.close(card) } }
       })
     let aspect = feed.aspect
     let size = pixels(fitted(aspect, in: width), scale: scale)
-    guard await Task.detached(operation: { feed.first(pixels: size) }).value else { throw Failure("herdr does not read pane '\(id)'") }
-    let card = newCard(info, picture: picture, aspect: aspect)
+    guard await Task.detached(operation: { feed.first(pixels: size) }).value else {
+      throw Failure("herdr does not read pane '\(id)'")
+    }
+    card.aspect = feed.aspect
     card.feed = feed
-    later = card
     return card
   }
 
@@ -516,7 +536,10 @@ final class Tracker: NSResponder {
     if first { cards = [card] } else { withAnimation(spring) { cards.insert(card, at: 0) } }
     if placement.at != nil || first {
       let s = NSScreen.main ?? NSScreen.screens[0]
-      anchor(to: place(placement.at ?? "bottom-right", fitted(card.aspect, in: width), screen: s.frame, visible: s.visibleFrame).insetBy(dx: -pad, dy: -pad))
+      anchor(
+        to: place(
+          placement.at ?? "bottom-right", fitted(card.aspect, in: width), screen: s.frame, visible: s.visibleFrame
+        ).insetBy(dx: -pad, dy: -pad))
     }
     fit()
     retune()
@@ -534,10 +557,11 @@ final class Tracker: NSResponder {
       do {
         let card =
           switch info.kind {
-          case "window": try await windowCard(info)
-          case "file": try await fileCard(info)
-          case "pane": try await paneCard(info)
-          default: try await videoCard(info)
+          case .window: try await windowCard(info)
+          case .file: try await fileCard(info)
+          case .pane: try await paneCard(info)
+          case .video: try await videoCard(info)
+          case .camera: throw Failure("use the camera command")
           }
         add(card, placement)
         return Reply(card: card.info)
@@ -574,7 +598,9 @@ final class Tracker: NSResponder {
       order([card])
       return Reply(stack: cards.map(\.info))
     case .order(let ids):
-      if let missing = ids.first(where: { card($0) == nil }) { return Reply(error: "no card \(missing); peek list shows them") }
+      if let missing = ids.first(where: { card($0) == nil }) {
+        return Reply(error: "no card \(missing); peek list shows them")
+      }
       order(ids.compactMap { card($0) })
       return Reply(stack: cards.map(\.info))
     case .fan(let on):
@@ -612,13 +638,17 @@ final class Tracker: NSResponder {
     }
     let watch = item.observe(\.status, options: [.initial, .new]) { item, _ in
       if item.status == .readyToPlay { finish(.success(())) }
-      if item.status == .failed { finish(.failure(Failure(item.error?.localizedDescription ?? "the video does not play"))) }
+      if item.status == .failed {
+        finish(.failure(Failure(item.error?.localizedDescription ?? "the video does not play")))
+      }
     }
     once.lock.lock()
     if once.done { watch.invalidate() } else { once.watch = watch }
     once.lock.unlock()
     // inside the command's 30 seconds, so it hears why
-    DispatchQueue.global().asyncAfter(deadline: .now() + 20) { finish(.failure(Failure("the video did not load in 20 seconds"))) }
+    DispatchQueue.global().asyncAfter(deadline: .now() + 20) {
+      finish(.failure(Failure("the video did not load in 20 seconds")))
+    }
   }
 }
 
@@ -679,4 +709,3 @@ func screen(at point: NSPoint) -> NSScreen {
   close(lock)
   return 0
 }
-

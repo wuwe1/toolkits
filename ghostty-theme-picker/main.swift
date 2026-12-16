@@ -10,11 +10,6 @@ import SwiftUI
 let ghostty = "com.mitchellh.ghostty"
 let link = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(".config/ghostty/theme")
 
-enum Mode: String, CaseIterable, Identifiable {
-  case light, dark
-  var id: String { rawValue }
-}
-
 struct Theme: Identifiable {
   let name: String
   let background: Color
@@ -72,26 +67,9 @@ func loadThemes() -> [Theme] {
   return byName.values.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
 }
 
-// theme = light:A,dark:B, or theme = A for both
-func readChoice() throws -> [Mode: String] {
-  let text = try String(contentsOf: link, encoding: .utf8)
-  guard let line = text.split(separator: "\n").first(where: { $0.hasPrefix("theme") }),
-    let value = line.split(separator: "=", maxSplits: 1).last?.trimmingCharacters(in: .whitespaces)
-  else { return [:] }
-  var choice = [Mode: String]()
-  for part in value.split(separator: ",") {
-    let kv = part.split(separator: ":", maxSplits: 1).map(String.init)
-    if kv.count == 2, let mode = Mode(rawValue: kv[0]) { choice[mode] = kv[1] } else {
-      choice = [.light: value, .dark: value]
-    }
-  }
-  return choice
-}
-
 // Written where the link points, so the link stays and the repo's file changes
-func write(_ choice: [Mode: String]) throws {
-  let line = "theme = light:\(choice[.light] ?? ""),dark:\(choice[.dark] ?? "")\n"
-  try line.write(to: link.resolvingSymlinksInPath(), atomically: true, encoding: .utf8)
+func write(_ choice: Choice) throws {
+  try choice.line.write(to: link.resolvingSymlinksInPath(), atomically: true, encoding: .utf8)
   for app in NSRunningApplication.runningApplications(withBundleIdentifier: ghostty) {
     kill(app.processIdentifier, SIGUSR2)
   }
@@ -120,37 +98,41 @@ struct Swatch: View {
 }
 
 // Not @State: the SDK in nixpkgs makes it a macro, whose plugin comes only with Xcode
-final class Model: ObservableObject {
+@MainActor final class Model: ObservableObject {
   let themes = loadThemes()
-  @Published var choice: [Mode: String] = [:]
+  @Published private(set) var choice: Choice?
   @Published var mode: Mode = systemMode()
   @Published var query = ""
   @Published var all = false
   @Published var problem: String?
 
   init() {
-    do { choice = try readChoice() } catch {
+    do { choice = Choice.parse(try String(contentsOf: link, encoding: .utf8)) } catch {
       problem = "\(link.path): \(error.localizedDescription) (include it in Ghostty's config: config-file = ?theme)"
     }
   }
 
   var shown: [Theme] {
     themes.filter {
-      (all || $0.mode == mode || $0.name == choice[mode])
+      (all || $0.mode == mode || $0.name == choice?[mode])
         && (query.isEmpty || $0.name.localizedCaseInsensitiveContains(query))
     }
   }
 
   func pick(_ name: String?) {
-    guard let name, name != choice[mode] else { return }
-    choice[mode] = name
-    do { try write(choice); problem = nil } catch { problem = error.localizedDescription }
+    guard let name, name != choice?[mode] else { return }
+    let next = choice?.picking(name, for: mode) ?? Choice(light: name, dark: name)
+    do {
+      try write(next)
+      choice = next
+      problem = nil
+    } catch { problem = error.localizedDescription }
   }
 
   var status: String {
     let showing = systemMode()
     let note = mode == showing ? "" : " · Ghostty shows the \(showing.rawValue) theme now"
-    return "light: \(choice[.light] ?? "-") · dark: \(choice[.dark] ?? "-")\(note)"
+    return "light: \(choice?[.light] ?? "-") · dark: \(choice?[.dark] ?? "-")\(note)"
   }
 }
 
@@ -165,21 +147,22 @@ struct PickerView: View {
   var body: some View {
     VStack(spacing: 0) {
       HStack {
-        Picker("", selection: $m.mode) {
+        Picker("Appearance", selection: $m.mode) {
           ForEach(Mode.allCases) { Text($0.rawValue.capitalized).tag($0) }
         }
+        .labelsHidden()
         .pickerStyle(.segmented)
         .fixedSize()
-        TextField("Search", text: $m.query).textFieldStyle(.roundedBorder)
         Toggle("All themes", isOn: $m.all)
       }
       .padding(10)
       ScrollViewReader { proxy in
-        List(m.shown, selection: Binding(get: { m.choice[m.mode] }, set: m.pick)) {
+        List(m.shown, selection: Binding(get: { m.choice?[m.mode] }, set: { m.pick($0) })) {
           Swatch(theme: $0).tag($0.name)
         }
-        .onAppear { proxy.scrollTo(m.choice[m.mode], anchor: .center) }
-        .onChange(of: m.mode) { proxy.scrollTo(m.choice[m.mode], anchor: .center) }
+        .searchable(text: $m.query, prompt: "Search themes")
+        .onAppear { proxy.scrollTo(m.choice?[m.mode], anchor: .center) }
+        .onChange(of: m.mode) { proxy.scrollTo(m.choice?[m.mode], anchor: .center) }
       }
       Text(m.problem ?? m.status)
         .font(.caption)

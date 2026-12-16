@@ -205,7 +205,8 @@ struct ContentView: View {
     return store.jobs
       .filter { filter.matches($0) }
       .filter { job in
-        query.isEmpty || [job.label, job.programText, job.sourceText].contains { $0.localizedCaseInsensitiveContains(query) }
+        query.isEmpty
+          || [job.label, job.programText, job.sourceText].contains { $0.localizedCaseInsensitiveContains(query) }
       }
       .sorted(using: selected.sortOrder)
   }
@@ -286,10 +287,11 @@ struct Sidebar: View {
     return Label {
       title
     } icon: {
-      Image(systemName: symbol).foregroundStyle(filter == .failed && count > 0 ? AnyShapeStyle(.red) : AnyShapeStyle(.tint))
+      Image(systemName: symbol).foregroundStyle(
+        filter == .failed && count > 0 ? AnyShapeStyle(.red) : AnyShapeStyle(.tint))
     }
-      .badge(count)
-      .tag(filter)
+    .badge(count)
+    .tag(filter)
   }
 }
 
@@ -321,7 +323,7 @@ struct JobTable: View {
           Text(job.sourceText)
         }
       }
-        .width(min: 80, ideal: 180)
+      .width(min: 80, ideal: 180)
     }
     .tableStyle(.inset(alternatesRowBackgrounds: true))
   }
