@@ -1,0 +1,46 @@
+name: Drop
+options:
+  deploymentTarget:
+    iOS: "17.0"
+configFiles:
+  Debug: Drop.xcconfig
+  Release: Drop.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: "1"
+    GENERATE_INFOPLIST_FILE: YES
+targets:
+  Drop:
+    type: application
+    platform: iOS
+    sources: [App]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(DROP_BUNDLE_PREFIX).drop
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: 录制语音留言。只有点发送时才会上传到你的 Mac。
+    info:
+      path: build/Drop-Info.plist
+      properties:
+        UIBackgroundModes: [audio]
+  DropTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: Drop
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(DROP_BUNDLE_PREFIX).drop.tests
+schemes:
+  Drop:
+    build:
+      targets:
+        Drop: all
+    test:
+      targets: [DropTests]
