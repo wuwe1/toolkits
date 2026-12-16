@@ -86,7 +86,7 @@ final class Recorder: NSObject, AVAudioRecorderDelegate {
     activity = .sending(draft.id)
     defer { activity = .idle }
     do {
-      try await library.send(draft, upload: receiver.upload)
+      try await library.send(draft) { try await receiver.upload(file: $0.file, id: $0.id) }
       reload()
     } catch { problem = error.localizedDescription }
   }

@@ -37,7 +37,7 @@ struct Library: Sendable {
     }.sorted { $0.created > $1.created }
   }
 
-  func send(_ draft: Recording, upload: (Recording) async throws -> UUID) async throws {
+  func send(_ draft: Recording, upload: @Sendable (Recording) async throws -> UUID) async throws {
     guard draft.location == .draft, try await upload(draft) == draft.id else { throw DeliveryError.noReceipt }
     try FileManager.default.moveItem(at: draft.file, to: file(for: draft.id, in: .sent))
   }

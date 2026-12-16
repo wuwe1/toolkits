@@ -45,12 +45,12 @@ struct Receiver: Sendable {
     }
   }
 
-  func upload(_ draft: Recording) async throws -> UUID {
-    var request = URLRequest(url: base.appending(path: "recordings").appending(path: draft.id.uuidString))
+  func upload(file: URL, id: UUID) async throws -> UUID {
+    var request = URLRequest(url: base.appending(path: "recordings").appending(path: id.uuidString))
     request.httpMethod = "PUT"
     request.setValue("audio/mp4", forHTTPHeaderField: "Content-Type")
     let (data, response) = try await URLSession.shared.upload(
-      for: request, fromFile: draft.file, delegate: NoRedirect())
+      for: request, fromFile: file, delegate: NoRedirect())
     guard let http = response as? HTTPURLResponse else { throw DeliveryError.noReceipt }
     return try Self.receipt(data, status: http.statusCode)
   }

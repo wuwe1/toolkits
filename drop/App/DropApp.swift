@@ -12,7 +12,8 @@ struct DropApp: App {
 struct Inbox: View {
   @Environment(\.dynamicTypeSize) private var typeSize
   @State private var recorder = Recorder(library: Library(root: .applicationSupportDirectory))
-  @AppStorage("address") private var address = ""
+  @Environment(\.scenePhase) private var scenePhase
+  @State private var destination = Destination()
   @State private var editing = false
   @State private var preview: URL?
   @State private var removing: Recording?
@@ -24,7 +25,7 @@ struct Inbox: View {
           Button {
             editing = true
           } label: {
-            Label(Receiver(address)?.base.host() ?? "连接 Mac", systemImage: "desktopcomputer")
+            Label(destination.receiver?.base.host() ?? "连接 Mac", systemImage: "desktopcomputer")
           }
           .disabled(recorder.busy)
         } footer: {
@@ -41,7 +42,10 @@ struct Inbox: View {
       .safeAreaInset(edge: .bottom) {
         controls.buttonStyle(.borderedProminent).controlSize(.large).padding()
       }
-      .sheet(isPresented: $editing) { Connection(address: $address) }
+      .sheet(isPresented: $editing) { Connection(destination: destination) }
+      .onChange(of: scenePhase, initial: true) {
+        if scenePhase == .active { destination.reload() }
+      }
       .quickLookPreview($preview)
       .confirmationDialog(
         "从本机删除录音？",
@@ -118,40 +122,9 @@ struct Inbox: View {
       ProgressView("发送中")
     } else if item.location == .draft {
       Button("发送", systemImage: "paperplane") {
-        guard let receiver = Receiver(address) else { editing = true; return }
+        guard let receiver = destination.receiver else { editing = true; return }
         Task { await recorder.send(item, to: receiver) }
       }.frame(minHeight: 44)
     }
-  }
-}
-
-private struct Connection: View {
-  @Binding var address: String
-  @State private var input = ""
-  @Environment(\.dismiss) private var dismiss
-
-  var body: some View {
-    NavigationStack {
-      Form {
-        Section {
-          TextField("https://mac.example.ts.net", text: $input)
-            .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-        } header: {
-          Text("Tailscale 地址")
-        } footer: {
-          Text("在 Mac 上运行 drop serve，将显示的 HTTPS 地址粘贴到这里。")
-        }
-      }
-      .navigationTitle("连接 Mac")
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
-        ToolbarItem(placement: .confirmationAction) {
-          Button("保存") {
-            if let receiver = Receiver(input) { address = receiver.base.absoluteString; dismiss() }
-          }.disabled(Receiver(input) == nil)
-        }
-      }
-    }.onAppear { input = address }
   }
 }

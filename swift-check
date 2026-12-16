@@ -42,7 +42,9 @@ case "${1:-check}" in
     generate Peek peek/*.swift
     generate GhosttyThemePicker ghostty-theme-picker/*.swift
     generate Drop -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
-      -target "$(uname -m)-apple-ios17.0-simulator" drop/App/*.swift
+      -target "$(uname -m)-apple-ios17.0-simulator" drop/App/*.swift drop/Shared/*.swift
+    generate DropShare -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
+      -target "$(uname -m)-apple-ios17.0-simulator" -application-extension drop/Share/*.swift drop/Shared/*.swift
     nix run .#drop -- --help > .swift-docs/drop.txt
     ;;
   *) echo 'usage: ./swift-check [check|lint|docs]' >&2; exit 2 ;;
