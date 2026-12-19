@@ -1,0 +1,137 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { arrowhead, CAPTION, labelWidth, layoutFlow, lineSide, type Point, roundedPath } from "./flow.ts";
+import type { Flow } from "./ir.ts";
+
+const image = { kind: "image" as const, src: "a.png", width: 402, height: 874 };
+const node = (id: string) => ({ id, title: id, image });
+const flow: Flow = {
+  kind: "flow",
+  nodes: [node("chat"), node("sidebar"), node("terminal"), node("settings")],
+  edges: [
+    { from: "chat", to: "sidebar", label: "待处理" },
+    { from: "chat", to: "sidebar", label: "侧栏按钮" },
+    { from: "sidebar", to: "terminal", label: "整理周报" },
+    { from: "terminal", to: "chat", label: "返回" },
+    { from: "sidebar", to: "settings" },
+  ],
+};
+
+type Box = { x: number; y: number; width: number; height: number };
+const overlaps = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+/** Whether an axis-aligned segment passes through the inside of a box (touching its edge is fine). */
+const crosses = (p: Point, q: Point, box: Box) => {
+  const [x0, x1, y0, y1] = [Math.min(p.x, q.x), Math.max(p.x, q.x), Math.min(p.y, q.y), Math.max(p.y, q.y)];
+  return x1 > box.x + 1 && x0 < box.x + box.width - 1 && y1 > box.y + 1 && y0 < box.y + box.height - 1;
+};
+
+test("a flow reads left to right in the order its nodes are given, and no screen covers another or its name", async () => {
+  const laid = await layoutFlow(flow);
+  const at = Object.fromEntries(laid.nodes.map((n) => [n.id, n]));
+  assert.ok(at.chat.x < at.sidebar.x && at.sidebar.x < at.terminal.x, "each step leads right");
+  const boxes = laid.nodes.map((n) => ({ x: n.x, y: n.y - CAPTION, width: image.width, height: image.height + CAPTION }));
+  for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) assert.ok(!overlaps(a, b));
+  for (const b of boxes) assert.ok(b.y >= 0 && b.x >= 0 && b.x + b.width <= laid.width && b.y + b.height <= laid.height, "the caption fits inside the layout");
+});
+
+test("every arrow, the back one too, runs between screens and never across one", async () => {
+  const laid = await layoutFlow(flow);
+  const boxes = laid.nodes.map((n) => ({ id: n.id, x: n.x, y: n.y - CAPTION, width: image.width, height: image.height + CAPTION }));
+  assert.equal(laid.edges.length, flow.edges.length, "two arrows between the same screens stay two");
+  for (const edge of laid.edges) {
+    assert.ok(edge.points.length >= 2);
+    for (let i = 1; i < edge.points.length; i++) {
+      const [p, q] = [edge.points[i - 1], edge.points[i]];
+      assert.ok(p.x === q.x || p.y === q.y, "orthogonal");
+      for (const box of boxes) assert.ok(!crosses(p, q, box), `${edge.from} → ${edge.to} crosses ${box.id}`);
+    }
+  }
+  const back = laid.edges.find((e) => e.from === "terminal" && e.to === "chat")!;
+  const chat = laid.nodes.find((n) => n.id === "chat")!;
+  assert.equal(back.points.at(-1)!.x, chat.x + image.width, "the back arrow comes into its target from the right");
+});
+
+test("labels get room of their own, off the screens and off each other", async () => {
+  const laid = await layoutFlow(flow);
+  const labels = laid.edges.flatMap((e) => (e.label ? [e.label] : []));
+  assert.deepEqual(labels.map((l) => l.text), ["待处理", "侧栏按钮", "整理周报", "返回"]);
+  assert.equal(laid.edges[4].label, undefined);
+  const boxes = laid.nodes.map((n) => ({ x: n.x, y: n.y, width: image.width, height: image.height }));
+  for (const [i, a] of labels.entries()) {
+    for (const b of [...boxes, ...labels.slice(i + 1)]) assert.ok(!overlaps(a, b), `"${a.text}" overlaps something`);
+  }
+});
+
+test("a label knows which side its line runs along, so a smaller one can stay by it", async () => {
+  const laid = await layoutFlow(flow);
+  for (const edge of laid.edges) {
+    if (!edge.label) continue;
+    const { line, y, height } = edge.label;
+    assert.notEqual(line, "middle", `"${edge.label.text}" sits beside its line`);
+    const side = line === "top" ? y : y + height;
+    const near = edge.points.some((p, i) => i > 0 && p.y === edge.points[i - 1].y && Math.abs(p.y - side) <= 16);
+    assert.ok(near, `"${edge.label.text}" is within 16 of its line`);
+  }
+  assert.equal(lineSide([{ x: 0, y: 0 }, { x: 100, y: 0 }], { x: 40, y: 8, width: 20, height: 10 }), "top");
+  assert.equal(lineSide([{ x: 0, y: 30 }, { x: 100, y: 30 }], { x: 40, y: 8, width: 20, height: 10 }), "bottom");
+  assert.equal(lineSide([{ x: 0, y: 0 }, { x: 0, y: 50 }], { x: 40, y: 8, width: 20, height: 10 }), "middle", "no run under it");
+});
+
+test("a label is measured wider for CJK than for Latin", () => {
+  assert.ok(labelWidth("待处理") > labelWidth("abc"));
+  assert.equal(labelWidth(""), 48, "just the padding");
+});
+
+test("a path rounds its corners and stops short of the arrowhead", () => {
+  const points = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 50 }];
+  assert.equal(roundedPath(points, 10, 10), "M0 0 L90 0 Q100 0 100 10 L100 40");
+  assert.equal(roundedPath([{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 4, y: 4 }], 10), "M0 0 L2 0 Q4 0 4 2 L4 4", "a corner never rounds past half a short segment");
+  assert.equal(arrowhead(points, 10, 8), "100,50 96,40 104,40");
+});
+
+test("the screens a tab bar shows start the map, in tab order", async () => {
+  const laid = await layoutFlow({ ...flow, tabs: [{ label: "终端", to: "terminal" }, { label: "设置", to: "settings" }] });
+  const at = Object.fromEntries(laid.nodes.map((n) => [n.id, n]));
+  assert.equal(at.terminal.x, 0, "a tab root sits in the first column");
+  assert.equal(at.settings.x, 0);
+  assert.ok(at.terminal.y < at.settings.y, "in tab order, top to bottom");
+});
+
+test("every arrow given is drawn, even one labeled as a tab: which presses the tab bar says is the generator's call", async () => {
+  // A back button titled with the screen it returns to looks like a tab press, and is not one.
+  const edges = [
+    { from: "sidebar", to: "chat", label: "关闭" },
+    { from: "terminal", to: "chat", label: "对话" },
+  ];
+  const laid = await layoutFlow({ ...flow, edges, tabs: [{ label: "对话", to: "chat" }] });
+  assert.deepEqual(laid.edges.map((e) => e.label?.text), ["关闭", "对话"]);
+});
+
+test("two tab screens joined by an arrow still lay out", async () => {
+  // ELK fails when both ends of an edge are held to the first layer.
+  const laid = await layoutFlow({ ...flow, tabs: [{ label: "对话", to: "chat" }, { label: "终端", to: "terminal" }], edges: [{ from: "chat", to: "terminal", label: "整理周报" }, { from: "terminal", to: "sidebar" }] });
+  const at = Object.fromEntries(laid.nodes.map((n) => [n.id, n]));
+  assert.ok(at.chat.x < at.terminal.x && at.terminal.x < at.sidebar.x, "still read from the first tab");
+});
+
+test("the tab screens keep tab order down the first column, even where fewer crossings would swap them", async () => {
+  const laid = await layoutFlow({
+    kind: "flow",
+    nodes: ["chat", "sidebar", "history", "terminal", "artifacts", "w1", "w2"].map(node),
+    edges: [
+      { from: "chat", to: "sidebar", label: "待处理" },
+      { from: "chat", to: "history", label: "历史" },
+      { from: "terminal", to: "w1", label: "整理周报" },
+      { from: "terminal", to: "w2", label: "修复登录测试" },
+      { from: "terminal", to: "sidebar", label: "待处理" },
+      { from: "artifacts", to: "sidebar", label: "待处理" },
+      { from: "w1", to: "terminal", label: "返回" },
+      { from: "w2", to: "terminal", label: "返回" },
+    ],
+    tabs: [{ label: "对话", to: "chat" }, { label: "终端", to: "terminal" }, { label: "Artifacts", to: "artifacts" }],
+  });
+  const at = Object.fromEntries(laid.nodes.map((n) => [n.id, n]));
+  assert.deepEqual([at.chat.x, at.terminal.x, at.artifacts.x], [0, 0, 0]);
+  assert.ok(at.chat.y < at.terminal.y && at.terminal.y < at.artifacts.y);
+});
