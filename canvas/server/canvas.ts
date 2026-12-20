@@ -12,6 +12,7 @@ import { type FlowLayout, layoutFlow } from "./flow.ts";
 import { type PictureURL, type ThumbnailURL, view } from "./page.ts";
 import { Thumbnails } from "./thumbnail.ts";
 import type { Problem, View } from "./view.ts";
+import { watchFile } from "./watch.ts";
 
 /** The viewer (app/), built by Vite into dist/. */
 const viewerRoot = resolve(import.meta.dirname, "..");
@@ -206,7 +207,7 @@ async function serve(path: string, host: string, port: number) {
       void refresh();
     }, 400));
   };
-  watch(resolve(path), touched(""));
+  watchFile(resolve(path), touched(""));
   // Again whenever canvas.json changes: an adapter added there, or a path added to one, is watched
   // from then on, not only after a restart.
   let adapterWatchers: FSWatcher[] = [];
