@@ -7,7 +7,7 @@ case "${1:-check}" in
     ;;
   check)
     "$0" lint
-    nix build --no-link .#backstage .#peek .#ghostty-theme-picker .#drop
+    nix build --no-link .#backstage .#peek .#ghostty-theme-picker .#quicklook .#drop
     nix flake check
     nix develop .#drop -c sh -ec '
       cd drop

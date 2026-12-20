@@ -16,10 +16,11 @@ stdenv.mkDerivation {
   nativeBuildInputs = [ swift ];
   # Swift 6 checks concurrency; AppKit comes in as preconcurrency, so its findings are warnings,
   # made errors here. -target: the oldest macOS nixpkgs builds for; swiftc would otherwise target
-  # the SDK's own. A command-line tool has no bundle: macOS reads the camera's usage string from an
-  # __info_plist section in the binary.
+  # the SDK's own. Keep the camera usage description embedded for terminal launches too.
   buildPhase = "swiftc -parse-as-library -O -swift-version 6 -warnings-as-errors -target ${stdenv.hostPlatform.darwinArch}-apple-macos${stdenv.hostPlatform.darwinMinVersion} -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker Info.plist -o peek *.swift";
-  installPhase = "install -Dm755 peek $out/bin/peek";
+  installPhase = ''
+    sh ${../Icons/bundle.sh} peek libexec/Peek ${./Info.plist} ${./Icon/AppIcon.icns}
+  '';
   meta.mainProgram = "peek";
   meta.platforms = lib.platforms.darwin;
 }

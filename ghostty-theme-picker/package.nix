@@ -7,7 +7,9 @@ stdenv.mkDerivation {
   };
   nativeBuildInputs = [ swift ];
   buildPhase = "swiftc -parse-as-library -swift-version 6 -warnings-as-errors -target ${stdenv.hostPlatform.darwinArch}-apple-macos14.0 -O -o ghostty-theme-picker *.swift";
-  installPhase = "install -Dm755 ghostty-theme-picker $out/bin/ghostty-theme-picker";
+  installPhase = ''
+    sh ${../Icons/bundle.sh} ghostty-theme-picker Applications/GhosttyThemePicker ${./Info.plist} ${./Icon/AppIcon.icns}
+  '';
   meta.mainProgram = "ghostty-theme-picker";
   meta.platforms = lib.platforms.darwin;
 }
