@@ -1,0 +1,458 @@
+{
+  "metadata": {
+    "formatVersion": {
+      "major": 0,
+      "minor": 6,
+      "patch": 0
+    },
+    "generator": "Apple Swift version 6.2.3 (swiftlang-6.2.3.3.21 clang-1700.6.3.2)"
+  },
+  "module": {
+    "name": "Keys"
+  },
+  "symbols": [
+    {
+      "kind": {
+        "identifier": "swift.enum"
+      },
+      "identifier": {
+        "precise": "s:4Keys5InputO"
+      },
+      "pathComponents": [
+        "Input"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "What the store takes."
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "enum"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "Input"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file://Keys.swift",
+        "position": {
+          "line": 5,
+          "character": 12
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.enum.case"
+      },
+      "identifier": {
+        "precise": "s:4Keys5InputO5typedyAcA9KeystrokeVcACmF"
+      },
+      "pathComponents": [
+        "Input",
+        "typed(_:)"
+      ],
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "case"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "typed"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Keystroke",
+          "preciseIdentifier": "s:4Keys9KeystrokeV"
+        },
+        {
+          "kind": "text",
+          "spelling": ")"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file://Keys.swift",
+        "position": {
+          "line": 5,
+          "character": 25
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.enum.case"
+      },
+      "identifier": {
+        "precise": "s:4Keys5InputO6pastedyAcA9ClipboardVcACmF"
+      },
+      "pathComponents": [
+        "Input",
+        "pasted(_:)"
+      ],
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "case"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "pasted"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Clipboard",
+          "preciseIdentifier": "s:4Keys9ClipboardV"
+        },
+        {
+          "kind": "text",
+          "spelling": ")"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file://Keys.swift",
+        "position": {
+          "line": 5,
+          "character": 43
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.struct"
+      },
+      "identifier": {
+        "precise": "s:4Keys9KeystrokeV"
+      },
+      "pathComponents": [
+        "Keystroke"
+      ],
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "struct"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "Keystroke"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file://Keys.swift",
+        "position": {
+          "line": 6,
+          "character": 14
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.struct"
+      },
+      "identifier": {
+        "precise": "s:4Keys9ClipboardV"
+      },
+      "pathComponents": [
+        "Clipboard"
+      ],
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "struct"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "Clipboard"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file://Keys.swift",
+        "position": {
+          "line": 7,
+          "character": 14
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.struct"
+      },
+      "identifier": {
+        "precise": "s:4Keys8KeyboardV"
+      },
+      "pathComponents": [
+        "Keyboard"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "Turns presses into keystrokes."
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "struct"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "Keyboard"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file://Keys.swift",
+        "position": {
+          "line": 9,
+          "character": 14
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.method"
+      },
+      "identifier": {
+        "precise": "s:4Keys8KeyboardV5pressAA9KeystrokeVyF"
+      },
+      "pathComponents": [
+        "Keyboard",
+        "press()"
+      ],
+      "functionSignature": {
+        "returns": [
+          {
+            "kind": "typeIdentifier",
+            "spelling": "Keystroke",
+            "preciseIdentifier": "s:4Keys9KeystrokeV"
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "func"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "press"
+        },
+        {
+          "kind": "text",
+          "spelling": "() -> "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Keystroke",
+          "preciseIdentifier": "s:4Keys9KeystrokeV"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file://Keys.swift",
+        "position": {
+          "line": 10,
+          "character": 16
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.struct"
+      },
+      "identifier": {
+        "precise": "s:4Keys5StoreV"
+      },
+      "pathComponents": [
+        "Store"
+      ],
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "struct"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "Store"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file://Keys.swift",
+        "position": {
+          "line": 12,
+          "character": 14
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.method"
+      },
+      "identifier": {
+        "precise": "s:4Keys5StoreV5applyySiAA5InputOF"
+      },
+      "pathComponents": [
+        "Store",
+        "apply(_:)"
+      ],
+      "functionSignature": {
+        "parameters": [
+          {
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "input"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "Input",
+                "preciseIdentifier": "s:4Keys5InputO"
+              }
+            ]
+          }
+        ],
+        "returns": [
+          {
+            "kind": "typeIdentifier",
+            "spelling": "Int",
+            "preciseIdentifier": "s:Si"
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "func"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "apply"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "_"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "internalParam",
+          "spelling": "input"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Input",
+          "preciseIdentifier": "s:4Keys5InputO"
+        },
+        {
+          "kind": "text",
+          "spelling": ") -> "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Int",
+          "preciseIdentifier": "s:Si"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file://Keys.swift",
+        "position": {
+          "line": 13,
+          "character": 16
+        }
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "kind": "memberOf",
+      "source": "s:4Keys5InputO5typedyAcA9KeystrokeVcACmF",
+      "target": "s:4Keys5InputO"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:4Keys5InputO6pastedyAcA9ClipboardVcACmF",
+      "target": "s:4Keys5InputO"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:4Keys8KeyboardV5pressAA9KeystrokeVyF",
+      "target": "s:4Keys8KeyboardV"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:4Keys5StoreV5applyySiAA5InputOF",
+      "target": "s:4Keys5StoreV"
+    }
+  ]
+}

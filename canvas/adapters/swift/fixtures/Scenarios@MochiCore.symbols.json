@@ -1,0 +1,219 @@
+{
+  "metadata": {
+    "formatVersion": {
+      "major": 0,
+      "minor": 6,
+      "patch": 0
+    },
+    "generator": "Apple Swift version 6.2.3 (swiftlang-6.2.3.3.21 clang-1700.6.3.2)"
+  },
+  "module": {
+    "name": "Scenarios"
+  },
+  "symbols": [
+    {
+      "kind": {
+        "identifier": "swift.property"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore6EffectO9ScenariosE4codeSSvp"
+      },
+      "pathComponents": [
+        "Effect",
+        "code"
+      ],
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "var"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "code"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "String",
+          "preciseIdentifier": "s:SS"
+        },
+        {
+          "kind": "text",
+          "spelling": " { "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "get"
+        },
+        {
+          "kind": "text",
+          "spelling": " }"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Code.swift",
+        "position": {
+          "line": 78,
+          "character": 15
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.method"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore6EffectO9ScenariosE5actor2inAD4StepV5ActorOSgAA8AppStateV_tF"
+      },
+      "pathComponents": [
+        "Effect",
+        "actor(in:)"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "Who outside the phone does the work: the host for its connection, and for its windows"
+          },
+          {
+            "text": "herdr when the host runs it, else the host's own shell. Nil for a window the state no"
+          },
+          {
+            "text": "longer has; `handle` keeps a window until the host reports it gone."
+          }
+        ]
+      },
+      "functionSignature": {
+        "parameters": [
+          {
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "state"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "AppState",
+                "preciseIdentifier": "s:9MochiCore8AppStateV"
+              }
+            ]
+          }
+        ],
+        "returns": [
+          {
+            "kind": "typeIdentifier",
+            "spelling": "Step",
+            "preciseIdentifier": "s:9Scenarios4StepV"
+          },
+          {
+            "kind": "text",
+            "spelling": "."
+          },
+          {
+            "kind": "typeIdentifier",
+            "spelling": "Actor",
+            "preciseIdentifier": "s:9Scenarios4StepV5ActorO"
+          },
+          {
+            "kind": "text",
+            "spelling": "?"
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "func"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "actor"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "in"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "internalParam",
+          "spelling": "state"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "AppState",
+          "preciseIdentifier": "s:9MochiCore8AppStateV"
+        },
+        {
+          "kind": "text",
+          "spelling": ") -> "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Step",
+          "preciseIdentifier": "s:9Scenarios4StepV"
+        },
+        {
+          "kind": "text",
+          "spelling": "."
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Actor",
+          "preciseIdentifier": "s:9Scenarios4StepV5ActorO"
+        },
+        {
+          "kind": "text",
+          "spelling": "?"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Scenario.swift",
+        "position": {
+          "line": 92,
+          "character": 16
+        }
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "kind": "memberOf",
+      "source": "s:9MochiCore6EffectO9ScenariosE4codeSSvp",
+      "target": "s:9MochiCore6EffectO",
+      "targetFallback": "MochiCore.Effect"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:9MochiCore6EffectO9ScenariosE5actor2inAD4StepV5ActorOSgAA8AppStateV_tF",
+      "target": "s:9MochiCore6EffectO",
+      "targetFallback": "MochiCore.Effect"
+    }
+  ]
+}

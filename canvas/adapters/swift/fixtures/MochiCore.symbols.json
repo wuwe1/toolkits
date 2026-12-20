@@ -1,0 +1,1827 @@
+{
+  "metadata": {
+    "formatVersion": {
+      "major": 0,
+      "minor": 6,
+      "patch": 0
+    },
+    "generator": "Apple Swift version 6.2.3 (swiftlang-6.2.3.3.21 clang-1700.6.3.2)"
+  },
+  "module": {
+    "name": "MochiCore"
+  },
+  "symbols": [
+    {
+      "kind": {
+        "identifier": "swift.struct"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore8AppStateV"
+      },
+      "pathComponents": [
+        "AppState"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "Everything the interface shows, as one value."
+          },
+          {
+            "text": ""
+          },
+          {
+            "text": "Views only read it. It changes in one place, ``AppState/handle(_:)``, whoever asks: a person,"
+          },
+          {
+            "text": "the agent or the outside world (see ``Event``). That is what lets the agent do anything a"
+          },
+          {
+            "text": "person can, and lets tests drive the whole app without a screen."
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "struct"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "AppState"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/AppState.swift",
+        "position": {
+          "line": 7,
+          "character": 14
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.property"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore8AppStateV7windowsSayAA6WindowVGvp"
+      },
+      "pathComponents": [
+        "AppState",
+        "windows"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "The terminal windows on every host, as the hosts last reported them."
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "var"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "windows"
+        },
+        {
+          "kind": "text",
+          "spelling": ": ["
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Window",
+          "preciseIdentifier": "s:9MochiCore6WindowV"
+        },
+        {
+          "kind": "text",
+          "spelling": "]"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/AppState.swift",
+        "position": {
+          "line": 15,
+          "character": 15
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.method"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore8AppStateV4hostyAA4HostVSgAA2IDVyAFGF"
+      },
+      "pathComponents": [
+        "AppState",
+        "host(_:)"
+      ],
+      "functionSignature": {
+        "parameters": [
+          {
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "id"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "Host",
+                "preciseIdentifier": "s:9MochiCore4HostV"
+              },
+              {
+                "kind": "text",
+                "spelling": "."
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "ID",
+                "preciseIdentifier": "s:9MochiCore4HostV2IDa"
+              }
+            ]
+          }
+        ],
+        "returns": [
+          {
+            "kind": "typeIdentifier",
+            "spelling": "Host",
+            "preciseIdentifier": "s:9MochiCore4HostV"
+          },
+          {
+            "kind": "text",
+            "spelling": "?"
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "func"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "host"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "_"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "internalParam",
+          "spelling": "id"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Host",
+          "preciseIdentifier": "s:9MochiCore4HostV"
+        },
+        {
+          "kind": "text",
+          "spelling": "."
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "ID",
+          "preciseIdentifier": "s:9MochiCore4HostV2IDa"
+        },
+        {
+          "kind": "text",
+          "spelling": ") -> "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Host",
+          "preciseIdentifier": "s:9MochiCore4HostV"
+        },
+        {
+          "kind": "text",
+          "spelling": "?"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/AppState.swift",
+        "position": {
+          "line": 22,
+          "character": 16
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.enum"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore11AppToolCallO"
+      },
+      "pathComponents": [
+        "AppToolCall"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "One use of an ``AppTool`` with its arguments. A person's tap builds the same value the"
+          },
+          {
+            "text": "agent's call does."
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "enum"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "AppToolCall"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/AppTool.swift",
+        "position": {
+          "line": 17,
+          "character": 12
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.enum.case"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore11AppToolCallO4showyAcA11DestinationOcACmF"
+      },
+      "pathComponents": [
+        "AppToolCall",
+        "show(_:)"
+      ],
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "case"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "show"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Destination",
+          "preciseIdentifier": "s:9MochiCore11DestinationO"
+        },
+        {
+          "kind": "text",
+          "spelling": ")"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/AppTool.swift",
+        "position": {
+          "line": 19,
+          "character": 9
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.enum.case"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore11AppToolCallO11closeWindowyAcA2IDVyAA0G0VGcACmF"
+      },
+      "pathComponents": [
+        "AppToolCall",
+        "closeWindow(_:)"
+      ],
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "case"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "closeWindow"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Window",
+          "preciseIdentifier": "s:9MochiCore6WindowV"
+        },
+        {
+          "kind": "text",
+          "spelling": "."
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "ID",
+          "preciseIdentifier": "s:9MochiCore6WindowV2IDa"
+        },
+        {
+          "kind": "text",
+          "spelling": ")"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/AppTool.swift",
+        "position": {
+          "line": 22,
+          "character": 9
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.enum"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore14AppToolFailureO"
+      },
+      "pathComponents": [
+        "AppToolFailure"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "Why ``AppState/handle(_:)`` refused a call. Its description is for the model: what went wrong"
+          },
+          {
+            "text": "and what to do instead."
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "enum"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "AppToolFailure"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/AppTool.swift",
+        "position": {
+          "line": 186,
+          "character": 12
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.enum.case"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore14AppToolFailureO6noHostyAcA2IDVyAA0G0VGcACmF"
+      },
+      "pathComponents": [
+        "AppToolFailure",
+        "noHost(_:)"
+      ],
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "case"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "noHost"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Host",
+          "preciseIdentifier": "s:9MochiCore4HostV"
+        },
+        {
+          "kind": "text",
+          "spelling": "."
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "ID",
+          "preciseIdentifier": "s:9MochiCore4HostV2IDa"
+        },
+        {
+          "kind": "text",
+          "spelling": ")"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/AppTool.swift",
+        "position": {
+          "line": 189,
+          "character": 9
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.enum"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore6EffectO"
+      },
+      "pathComponents": [
+        "Effect"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "Work outside ``AppState`` that a change asks for, run after the state has changed. What it"
+          },
+          {
+            "text": "finds comes back as an ``ExternalEvent``; the state never waits for it."
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "enum"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "Effect"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/AppTool.swift",
+        "position": {
+          "line": 210,
+          "character": 12
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.enum.case"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore6EffectO7connectyAcA2IDVyAA4HostVGcACmF"
+      },
+      "pathComponents": [
+        "Effect",
+        "connect(_:)"
+      ],
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "case"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "connect"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Host",
+          "preciseIdentifier": "s:9MochiCore4HostV"
+        },
+        {
+          "kind": "text",
+          "spelling": "."
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "ID",
+          "preciseIdentifier": "s:9MochiCore4HostV2IDa"
+        },
+        {
+          "kind": "text",
+          "spelling": ")"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/AppTool.swift",
+        "position": {
+          "line": 211,
+          "character": 9
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.protocol"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore13AppToolRunnerP"
+      },
+      "pathComponents": [
+        "AppToolRunner"
+      ],
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "protocol"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "AppToolRunner"
+        },
+        {
+          "kind": "text",
+          "spelling": " : "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Sendable",
+          "preciseIdentifier": "s:s8SendableP"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/AppTool.swift",
+        "position": {
+          "line": 385,
+          "character": 16
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.method"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore13AppToolRunnerP3runySSAA0cD4CallOYaKF"
+      },
+      "pathComponents": [
+        "AppToolRunner",
+        "run(_:)"
+      ],
+      "functionSignature": {
+        "parameters": [
+          {
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "call"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "AppToolCall",
+                "preciseIdentifier": "s:9MochiCore11AppToolCallO"
+              }
+            ]
+          }
+        ],
+        "returns": [
+          {
+            "kind": "typeIdentifier",
+            "spelling": "String",
+            "preciseIdentifier": "s:SS"
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "func"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "run"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "_"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "internalParam",
+          "spelling": "call"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "AppToolCall",
+          "preciseIdentifier": "s:9MochiCore11AppToolCallO"
+        },
+        {
+          "kind": "text",
+          "spelling": ") "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "async"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "throws"
+        },
+        {
+          "kind": "text",
+          "spelling": " -> "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "String",
+          "preciseIdentifier": "s:SS"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/AppTool.swift",
+        "position": {
+          "line": 386,
+          "character": 9
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.enum"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore5EventO"
+      },
+      "pathComponents": [
+        "Event"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "Everything that can change ``AppState``, sorted by who may send it."
+          },
+          {
+            "text": ""
+          },
+          {
+            "text": "``AppState/handle(_:)`` takes nothing else. The agent can only build ``call(_:)``, so what it"
+          },
+          {
+            "text": "cannot do is decided by the type, not by a check that could be forgotten."
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "enum"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "Event"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Event.swift",
+        "position": {
+          "line": 6,
+          "character": 12
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.enum.case"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore5EventO4callyAcA11AppToolCallOcACmF"
+      },
+      "pathComponents": [
+        "Event",
+        "call(_:)"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "A tool call: a person tapping, or the agent calling the same tool."
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "case"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "call"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "AppToolCall",
+          "preciseIdentifier": "s:9MochiCore11AppToolCallO"
+        },
+        {
+          "kind": "text",
+          "spelling": ")"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Event.swift",
+        "position": {
+          "line": 8,
+          "character": 9
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.enum.case"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore5EventO4useryAcA10UserActionOcACmF"
+      },
+      "pathComponents": [
+        "Event",
+        "user(_:)"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "What only a person may do, such as trusting a host key."
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "case"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "user"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "UserAction",
+          "preciseIdentifier": "s:9MochiCore10UserActionO"
+        },
+        {
+          "kind": "text",
+          "spelling": ")"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Event.swift",
+        "position": {
+          "line": 10,
+          "character": 9
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.enum.case"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore5EventO8externalyAcA08ExternalC0OcACmF"
+      },
+      "pathComponents": [
+        "Event",
+        "external(_:)"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "What the outside reports: a host connected or dropped, herdr sent its windows."
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "case"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "external"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "ExternalEvent",
+          "preciseIdentifier": "s:9MochiCore13ExternalEventO"
+        },
+        {
+          "kind": "text",
+          "spelling": ")"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Event.swift",
+        "position": {
+          "line": 12,
+          "character": 9
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.enum"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore10UserActionO"
+      },
+      "pathComponents": [
+        "UserAction"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "What only a person may do. There is no tool for these, so the agent cannot."
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "enum"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "UserAction"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Event.swift",
+        "position": {
+          "line": 16,
+          "character": 12
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.enum.case"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore10UserActionO5trustyACSS_AA2IDVyAA4HostVGtcACmF"
+      },
+      "pathComponents": [
+        "UserAction",
+        "trust(fingerprint:host:)"
+      ],
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "case"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "trust"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "fingerprint"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "String",
+          "preciseIdentifier": "s:SS"
+        },
+        {
+          "kind": "text",
+          "spelling": ", "
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "host"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Host",
+          "preciseIdentifier": "s:9MochiCore4HostV"
+        },
+        {
+          "kind": "text",
+          "spelling": "."
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "ID",
+          "preciseIdentifier": "s:9MochiCore4HostV2IDa"
+        },
+        {
+          "kind": "text",
+          "spelling": ")"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Event.swift",
+        "position": {
+          "line": 17,
+          "character": 9
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.enum"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore13ExternalEventO"
+      },
+      "pathComponents": [
+        "ExternalEvent"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "What the outside world reports, often the result of an ``Effect``."
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "enum"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "ExternalEvent"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Event.swift",
+        "position": {
+          "line": 21,
+          "character": 12
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.enum.case"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore13ExternalEventO4hostyAcA2IDVyAA4HostVG_AA0gD0OtcACmF"
+      },
+      "pathComponents": [
+        "ExternalEvent",
+        "host(_:_:)"
+      ],
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "case"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "host"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Host",
+          "preciseIdentifier": "s:9MochiCore4HostV"
+        },
+        {
+          "kind": "text",
+          "spelling": "."
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "ID",
+          "preciseIdentifier": "s:9MochiCore4HostV2IDa"
+        },
+        {
+          "kind": "text",
+          "spelling": ", "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "HostEvent",
+          "preciseIdentifier": "s:9MochiCore9HostEventO"
+        },
+        {
+          "kind": "text",
+          "spelling": ")"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Event.swift",
+        "position": {
+          "line": 22,
+          "character": 9
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.enum"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore9HostEventO"
+      },
+      "pathComponents": [
+        "HostEvent"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "What a host's connection reports."
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "enum"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "HostEvent"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Event.swift",
+        "position": {
+          "line": 26,
+          "character": 12
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.enum.case"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore9HostEventO10connectionyAcA0C0V10ConnectionOcACmF"
+      },
+      "pathComponents": [
+        "HostEvent",
+        "connection(_:)"
+      ],
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "case"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "connection"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Host",
+          "preciseIdentifier": "s:9MochiCore4HostV"
+        },
+        {
+          "kind": "text",
+          "spelling": "."
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Connection",
+          "preciseIdentifier": "s:9MochiCore4HostV10ConnectionO"
+        },
+        {
+          "kind": "text",
+          "spelling": ")"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Event.swift",
+        "position": {
+          "line": 27,
+          "character": 9
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.enum.case"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore9HostEventO8snapshotyAcA13HerdrSnapshotVcACmF"
+      },
+      "pathComponents": [
+        "HostEvent",
+        "snapshot(_:)"
+      ],
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "case"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "snapshot"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "HerdrSnapshot",
+          "preciseIdentifier": "s:9MochiCore13HerdrSnapshotV"
+        },
+        {
+          "kind": "text",
+          "spelling": ")"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Event.swift",
+        "position": {
+          "line": 28,
+          "character": 9
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.struct"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore7OutcomeV"
+      },
+      "pathComponents": [
+        "Outcome"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "What ``AppState/handle(_:)`` returns besides the new state."
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "struct"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "Outcome"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Event.swift",
+        "position": {
+          "line": 32,
+          "character": 14
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.property"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore7OutcomeV13replyToCallerSSSgvp"
+      },
+      "pathComponents": [
+        "Outcome",
+        "replyToCaller"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "The answer for whoever called a tool; the agent reads it, a person's tap ignores it."
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "var"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "replyToCaller"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "String",
+          "preciseIdentifier": "s:SS"
+        },
+        {
+          "kind": "text",
+          "spelling": "?"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Event.swift",
+        "position": {
+          "line": 34,
+          "character": 15
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.property"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore7OutcomeV7effectsSayAA6EffectOGvp"
+      },
+      "pathComponents": [
+        "Outcome",
+        "effects"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "Work outside the state, such as connecting to a host, done after the state has changed."
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "var"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "effects"
+        },
+        {
+          "kind": "text",
+          "spelling": ": ["
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Effect",
+          "preciseIdentifier": "s:9MochiCore6EffectO"
+        },
+        {
+          "kind": "text",
+          "spelling": "]"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Event.swift",
+        "position": {
+          "line": 36,
+          "character": 15
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.method"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore8AppStateV6handleyAA7OutcomeVAA5EventOAA0C11ToolFailureOYKF"
+      },
+      "pathComponents": [
+        "AppState",
+        "handle(_:)"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "The one way to change the state. A failure leaves the state as it was and says, for the"
+          },
+          {
+            "text": "model, what went wrong and what to do instead."
+          }
+        ]
+      },
+      "functionSignature": {
+        "parameters": [
+          {
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "event"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "Event",
+                "preciseIdentifier": "s:9MochiCore5EventO"
+              }
+            ]
+          }
+        ],
+        "returns": [
+          {
+            "kind": "typeIdentifier",
+            "spelling": "Outcome",
+            "preciseIdentifier": "s:9MochiCore7OutcomeV"
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "mutating"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "func"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "handle"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "_"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "internalParam",
+          "spelling": "event"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Event",
+          "preciseIdentifier": "s:9MochiCore5EventO"
+        },
+        {
+          "kind": "text",
+          "spelling": ") "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "throws"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "AppToolFailure",
+          "preciseIdentifier": "s:9MochiCore14AppToolFailureO"
+        },
+        {
+          "kind": "text",
+          "spelling": ") -> "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Outcome",
+          "preciseIdentifier": "s:9MochiCore7OutcomeV"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Event.swift",
+        "position": {
+          "line": 42,
+          "character": 25
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.struct"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore4HostV"
+      },
+      "pathComponents": [
+        "Host"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "A machine the terminal connects to over SSH."
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "struct"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "Host"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Terminal.swift",
+        "position": {
+          "line": 20,
+          "character": 14
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.typealias"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore4HostV2IDa"
+      },
+      "pathComponents": [
+        "Host",
+        "ID"
+      ],
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "typealias"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "ID"
+        },
+        {
+          "kind": "text",
+          "spelling": " = "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "ID",
+          "preciseIdentifier": "s:9MochiCore2IDV"
+        },
+        {
+          "kind": "text",
+          "spelling": "<"
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Host",
+          "preciseIdentifier": "s:9MochiCore4HostV"
+        },
+        {
+          "kind": "text",
+          "spelling": ">"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Terminal.swift",
+        "position": {
+          "line": 21,
+          "character": 21
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.struct"
+      },
+      "identifier": {
+        "precise": "s:9MochiCore6WindowV"
+      },
+      "pathComponents": [
+        "Window"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "A terminal window on a host: one herdr pane, with what its agent is doing."
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "struct"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "Window"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Terminal.swift",
+        "position": {
+          "line": 82,
+          "character": 14
+        }
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "kind": "memberOf",
+      "source": "s:9MochiCore8AppStateV7windowsSayAA6WindowVGvp",
+      "target": "s:9MochiCore8AppStateV"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:9MochiCore8AppStateV4hostyAA4HostVSgAA2IDVyAFGF",
+      "target": "s:9MochiCore8AppStateV"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:9MochiCore11AppToolCallO4showyAcA11DestinationOcACmF",
+      "target": "s:9MochiCore11AppToolCallO"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:9MochiCore11AppToolCallO11closeWindowyAcA2IDVyAA0G0VGcACmF",
+      "target": "s:9MochiCore11AppToolCallO"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:9MochiCore14AppToolFailureO6noHostyAcA2IDVyAA0G0VGcACmF",
+      "target": "s:9MochiCore14AppToolFailureO"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:9MochiCore6EffectO7connectyAcA2IDVyAA4HostVGcACmF",
+      "target": "s:9MochiCore6EffectO"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:9MochiCore5EventO4callyAcA11AppToolCallOcACmF",
+      "target": "s:9MochiCore5EventO"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:9MochiCore5EventO4useryAcA10UserActionOcACmF",
+      "target": "s:9MochiCore5EventO"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:9MochiCore5EventO8externalyAcA08ExternalC0OcACmF",
+      "target": "s:9MochiCore5EventO"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:9MochiCore10UserActionO5trustyACSS_AA2IDVyAA4HostVGtcACmF",
+      "target": "s:9MochiCore10UserActionO"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:9MochiCore13ExternalEventO4hostyAcA2IDVyAA4HostVG_AA0gD0OtcACmF",
+      "target": "s:9MochiCore13ExternalEventO"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:9MochiCore9HostEventO10connectionyAcA0C0V10ConnectionOcACmF",
+      "target": "s:9MochiCore9HostEventO"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:9MochiCore9HostEventO8snapshotyAcA13HerdrSnapshotVcACmF",
+      "target": "s:9MochiCore9HostEventO"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:9MochiCore7OutcomeV13replyToCallerSSSgvp",
+      "target": "s:9MochiCore7OutcomeV"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:9MochiCore7OutcomeV7effectsSayAA6EffectOGvp",
+      "target": "s:9MochiCore7OutcomeV"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:9MochiCore8AppStateV6handleyAA7OutcomeVAA5EventOAA0C11ToolFailureOYKF",
+      "target": "s:9MochiCore8AppStateV"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:9MochiCore4HostV2IDa",
+      "target": "s:9MochiCore4HostV",
+      "sourceOrigin": {
+        "identifier": "s:s12IdentifiableP2IDQa",
+        "displayName": "Identifiable.ID"
+      }
+    }
+  ]
+}

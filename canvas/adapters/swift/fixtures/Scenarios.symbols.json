@@ -1,0 +1,1355 @@
+{
+  "metadata": {
+    "formatVersion": {
+      "major": 0,
+      "minor": 6,
+      "patch": 0
+    },
+    "generator": "Apple Swift version 6.2.3 (swiftlang-6.2.3.3.21 clang-1700.6.3.2)"
+  },
+  "module": {
+    "name": "Scenarios"
+  },
+  "symbols": [
+    {
+      "kind": {
+        "identifier": "swift.struct"
+      },
+      "identifier": {
+        "precise": "s:9Scenarios8ScenarioV"
+      },
+      "pathComponents": [
+        "Scenario"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "One way someone uses Mochi, told step by step and played through the real"
+          },
+          {
+            "text": "``MochiCore/AppState/handle(_:)``."
+          },
+          {
+            "text": ""
+          },
+          {
+            "text": "The design canvas draws the screen each step leaves, and the tests play every scenario, so a"
+          },
+          {
+            "text": "story the code can no longer tell fails the tests instead of drifting from it."
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "struct"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "Scenario"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Scenario.swift",
+        "position": {
+          "line": 7,
+          "character": 14
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.struct"
+      },
+      "identifier": {
+        "precise": "s:9Scenarios4StepV"
+      },
+      "pathComponents": [
+        "Step"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "One thing someone does, and the event it becomes."
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "struct"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "Step"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Scenario.swift",
+        "position": {
+          "line": 35,
+          "character": 14
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.property"
+      },
+      "identifier": {
+        "precise": "s:9Scenarios4StepV5actorAC5ActorOvp"
+      },
+      "pathComponents": [
+        "Step",
+        "actor"
+      ],
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "let"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "actor"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Step",
+          "preciseIdentifier": "s:9Scenarios4StepV"
+        },
+        {
+          "kind": "text",
+          "spelling": "."
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Actor",
+          "preciseIdentifier": "s:9Scenarios4StepV5ActorO"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Scenario.swift",
+        "position": {
+          "line": 36,
+          "character": 15
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.property"
+      },
+      "identifier": {
+        "precise": "s:9Scenarios4StepV7captionSSvp"
+      },
+      "pathComponents": [
+        "Step",
+        "caption"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "What happened, as the canvas labels the step: a short phrase in the words of the 用词 page,"
+          },
+          {
+            "text": "a tap written as 点「button」."
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "let"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "caption"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "String",
+          "preciseIdentifier": "s:SS"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Scenario.swift",
+        "position": {
+          "line": 39,
+          "character": 15
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.property"
+      },
+      "identifier": {
+        "precise": "s:9Scenarios4StepV5event9MochiCore5EventOvp"
+      },
+      "pathComponents": [
+        "Step",
+        "event"
+      ],
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "let"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "event"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Event",
+          "preciseIdentifier": "s:9MochiCore5EventO"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Scenario.swift",
+        "position": {
+          "line": 40,
+          "character": 15
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.type.method"
+      },
+      "identifier": {
+        "precise": "s:9Scenarios4StepV6personyACSS_9MochiCore11AppToolCallOtFZ"
+      },
+      "pathComponents": [
+        "Step",
+        "person(_:_:)"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "The person tapped: the same tool call the agent can make."
+          }
+        ]
+      },
+      "functionSignature": {
+        "parameters": [
+          {
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "caption"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "String",
+                "preciseIdentifier": "s:SS"
+              }
+            ]
+          },
+          {
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "call"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "AppToolCall",
+                "preciseIdentifier": "s:9MochiCore11AppToolCallO"
+              }
+            ]
+          }
+        ],
+        "returns": [
+          {
+            "kind": "typeIdentifier",
+            "spelling": "Step",
+            "preciseIdentifier": "s:9Scenarios4StepV"
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "static"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "func"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "person"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "_"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "internalParam",
+          "spelling": "caption"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "String",
+          "preciseIdentifier": "s:SS"
+        },
+        {
+          "kind": "text",
+          "spelling": ", "
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "_"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "internalParam",
+          "spelling": "call"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "AppToolCall",
+          "preciseIdentifier": "s:9MochiCore11AppToolCallO"
+        },
+        {
+          "kind": "text",
+          "spelling": ") -> "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Step",
+          "preciseIdentifier": "s:9Scenarios4StepV"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Scenario.swift",
+        "position": {
+          "line": 52,
+          "character": 23
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.type.method"
+      },
+      "identifier": {
+        "precise": "s:9Scenarios4StepV6personyACSS_9MochiCore10UserActionOtFZ"
+      },
+      "pathComponents": [
+        "Step",
+        "person(_:_:)"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "The person did what only a person may, such as trusting a host key."
+          }
+        ]
+      },
+      "functionSignature": {
+        "parameters": [
+          {
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "caption"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "String",
+                "preciseIdentifier": "s:SS"
+              }
+            ]
+          },
+          {
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "action"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "UserAction",
+                "preciseIdentifier": "s:9MochiCore10UserActionO"
+              }
+            ]
+          }
+        ],
+        "returns": [
+          {
+            "kind": "typeIdentifier",
+            "spelling": "Step",
+            "preciseIdentifier": "s:9Scenarios4StepV"
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "static"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "func"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "person"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "_"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "internalParam",
+          "spelling": "caption"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "String",
+          "preciseIdentifier": "s:SS"
+        },
+        {
+          "kind": "text",
+          "spelling": ", "
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "_"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "internalParam",
+          "spelling": "action"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "UserAction",
+          "preciseIdentifier": "s:9MochiCore10UserActionO"
+        },
+        {
+          "kind": "text",
+          "spelling": ") -> "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Step",
+          "preciseIdentifier": "s:9Scenarios4StepV"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Scenario.swift",
+        "position": {
+          "line": 54,
+          "character": 23
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.type.method"
+      },
+      "identifier": {
+        "precise": "s:9Scenarios4StepV5agentyACSS_9MochiCore11AppToolCallOtFZ"
+      },
+      "pathComponents": [
+        "Step",
+        "agent(_:_:)"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "The agent called a tool."
+          }
+        ]
+      },
+      "functionSignature": {
+        "parameters": [
+          {
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "caption"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "String",
+                "preciseIdentifier": "s:SS"
+              }
+            ]
+          },
+          {
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "call"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "AppToolCall",
+                "preciseIdentifier": "s:9MochiCore11AppToolCallO"
+              }
+            ]
+          }
+        ],
+        "returns": [
+          {
+            "kind": "typeIdentifier",
+            "spelling": "Step",
+            "preciseIdentifier": "s:9Scenarios4StepV"
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "static"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "func"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "agent"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "_"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "internalParam",
+          "spelling": "caption"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "String",
+          "preciseIdentifier": "s:SS"
+        },
+        {
+          "kind": "text",
+          "spelling": ", "
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "_"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "internalParam",
+          "spelling": "call"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "AppToolCall",
+          "preciseIdentifier": "s:9MochiCore11AppToolCallO"
+        },
+        {
+          "kind": "text",
+          "spelling": ") -> "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Step",
+          "preciseIdentifier": "s:9Scenarios4StepV"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Scenario.swift",
+        "position": {
+          "line": 56,
+          "character": 23
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.type.method"
+      },
+      "identifier": {
+        "precise": "s:9Scenarios4StepV5worldyACSS_9MochiCore13ExternalEventOtFZ"
+      },
+      "pathComponents": [
+        "Step",
+        "world(_:_:)"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "Something outside the phone happened; who did it follows from the event."
+          }
+        ]
+      },
+      "functionSignature": {
+        "parameters": [
+          {
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "caption"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "String",
+                "preciseIdentifier": "s:SS"
+              }
+            ]
+          },
+          {
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "event"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "ExternalEvent",
+                "preciseIdentifier": "s:9MochiCore13ExternalEventO"
+              }
+            ]
+          }
+        ],
+        "returns": [
+          {
+            "kind": "typeIdentifier",
+            "spelling": "Step",
+            "preciseIdentifier": "s:9Scenarios4StepV"
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "static"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "keyword",
+          "spelling": "func"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "world"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "_"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "internalParam",
+          "spelling": "caption"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "String",
+          "preciseIdentifier": "s:SS"
+        },
+        {
+          "kind": "text",
+          "spelling": ", "
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "_"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "internalParam",
+          "spelling": "event"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "ExternalEvent",
+          "preciseIdentifier": "s:9MochiCore13ExternalEventO"
+        },
+        {
+          "kind": "text",
+          "spelling": ") -> "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Step",
+          "preciseIdentifier": "s:9Scenarios4StepV"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Scenario.swift",
+        "position": {
+          "line": 58,
+          "character": 23
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.enum"
+      },
+      "identifier": {
+        "precise": "s:9Scenarios4StepV5ActorO"
+      },
+      "pathComponents": [
+        "Step",
+        "Actor"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "Who takes part in a scenario: the person reading the canvas, the agent, and the systems"
+          },
+          {
+            "text": "outside the phone that the app talks to."
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "enum"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "Actor"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Scenario.swift",
+        "position": {
+          "line": 62,
+          "character": 16
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.enum.case"
+      },
+      "identifier": {
+        "precise": "s:9Scenarios4StepV5ActorO6personyA2EmF"
+      },
+      "pathComponents": [
+        "Step",
+        "Actor",
+        "person"
+      ],
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "case"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "person"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Scenario.swift",
+        "position": {
+          "line": 63,
+          "character": 13
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.enum.case"
+      },
+      "identifier": {
+        "precise": "s:9Scenarios4StepV5ActorO4hostyAE9MochiCore2IDVyAG4HostVGcAEmF"
+      },
+      "pathComponents": [
+        "Step",
+        "Actor",
+        "host(_:)"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "A host over SSH: it shows its key and takes or refuses the connection."
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "case"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "host"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Host",
+          "preciseIdentifier": "s:9MochiCore4HostV"
+        },
+        {
+          "kind": "text",
+          "spelling": "."
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "ID",
+          "preciseIdentifier": "s:9MochiCore4HostV2IDa"
+        },
+        {
+          "kind": "text",
+          "spelling": ")"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Scenario.swift",
+        "position": {
+          "line": 65,
+          "character": 13
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.method"
+      },
+      "identifier": {
+        "precise": "s:9Scenarios4StepV5ActorO4name2inSS9MochiCore8AppStateV_tF"
+      },
+      "pathComponents": [
+        "Step",
+        "Actor",
+        "name(in:)"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "The name the scenario gives it: a host by the name it was added under."
+          }
+        ]
+      },
+      "functionSignature": {
+        "parameters": [
+          {
+            "declarationFragments": [
+              {
+                "kind": "identifier",
+                "spelling": "state"
+              },
+              {
+                "kind": "text",
+                "spelling": ": "
+              },
+              {
+                "kind": "typeIdentifier",
+                "spelling": "AppState",
+                "preciseIdentifier": "s:9MochiCore8AppStateV"
+              }
+            ]
+          }
+        ],
+        "returns": [
+          {
+            "kind": "typeIdentifier",
+            "spelling": "String",
+            "preciseIdentifier": "s:SS"
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "func"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "name"
+        },
+        {
+          "kind": "text",
+          "spelling": "("
+        },
+        {
+          "kind": "externalParam",
+          "spelling": "in"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "internalParam",
+          "spelling": "state"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "AppState",
+          "preciseIdentifier": "s:9MochiCore8AppStateV"
+        },
+        {
+          "kind": "text",
+          "spelling": ") -> "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "String",
+          "preciseIdentifier": "s:SS"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Scenario.swift",
+        "position": {
+          "line": 77,
+          "character": 20
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.struct"
+      },
+      "identifier": {
+        "precise": "s:9Scenarios5FrameV"
+      },
+      "pathComponents": [
+        "Frame"
+      ],
+      "docComment": {
+        "lines": [
+          {
+            "text": "A step played: the state it left, which the screen shows, and what `handle` returned."
+          }
+        ]
+      },
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "struct"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "Frame"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Scenario.swift",
+        "position": {
+          "line": 106,
+          "character": 14
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.property"
+      },
+      "identifier": {
+        "precise": "s:9Scenarios5FrameV4stepAA4StepVvp"
+      },
+      "pathComponents": [
+        "Frame",
+        "step"
+      ],
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "let"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "step"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Step",
+          "preciseIdentifier": "s:9Scenarios4StepV"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Scenario.swift",
+        "position": {
+          "line": 107,
+          "character": 15
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.property"
+      },
+      "identifier": {
+        "precise": "s:9Scenarios5FrameV5state9MochiCore8AppStateVvp"
+      },
+      "pathComponents": [
+        "Frame",
+        "state"
+      ],
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "let"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "state"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "AppState",
+          "preciseIdentifier": "s:9MochiCore8AppStateV"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Scenario.swift",
+        "position": {
+          "line": 108,
+          "character": 15
+        }
+      }
+    },
+    {
+      "kind": {
+        "identifier": "swift.property"
+      },
+      "identifier": {
+        "precise": "s:9Scenarios5FrameV7outcome9MochiCore7OutcomeVvp"
+      },
+      "pathComponents": [
+        "Frame",
+        "outcome"
+      ],
+      "declarationFragments": [
+        {
+          "kind": "keyword",
+          "spelling": "let"
+        },
+        {
+          "kind": "text",
+          "spelling": " "
+        },
+        {
+          "kind": "identifier",
+          "spelling": "outcome"
+        },
+        {
+          "kind": "text",
+          "spelling": ": "
+        },
+        {
+          "kind": "typeIdentifier",
+          "spelling": "Outcome",
+          "preciseIdentifier": "s:9MochiCore7OutcomeV"
+        }
+      ],
+      "accessLevel": "public",
+      "location": {
+        "uri": "file:///checkout/Scenario.swift",
+        "position": {
+          "line": 109,
+          "character": 15
+        }
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "kind": "memberOf",
+      "source": "s:9Scenarios4StepV5actorAC5ActorOvp",
+      "target": "s:9Scenarios4StepV"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:9Scenarios4StepV7captionSSvp",
+      "target": "s:9Scenarios4StepV"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:9Scenarios4StepV5event9MochiCore5EventOvp",
+      "target": "s:9Scenarios4StepV"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:9Scenarios4StepV6personyACSS_9MochiCore11AppToolCallOtFZ",
+      "target": "s:9Scenarios4StepV"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:9Scenarios4StepV6personyACSS_9MochiCore10UserActionOtFZ",
+      "target": "s:9Scenarios4StepV"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:9Scenarios4StepV5agentyACSS_9MochiCore11AppToolCallOtFZ",
+      "target": "s:9Scenarios4StepV"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:9Scenarios4StepV5worldyACSS_9MochiCore13ExternalEventOtFZ",
+      "target": "s:9Scenarios4StepV"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:9Scenarios4StepV5ActorO",
+      "target": "s:9Scenarios4StepV"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:9Scenarios4StepV5ActorO6personyA2EmF",
+      "target": "s:9Scenarios4StepV5ActorO"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:9Scenarios4StepV5ActorO4hostyAE9MochiCore2IDVyAG4HostVGcAEmF",
+      "target": "s:9Scenarios4StepV5ActorO"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:9Scenarios4StepV5ActorO4name2inSS9MochiCore8AppStateV_tF",
+      "target": "s:9Scenarios4StepV5ActorO"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:9Scenarios5FrameV4stepAA4StepVvp",
+      "target": "s:9Scenarios5FrameV"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:9Scenarios5FrameV5state9MochiCore8AppStateVvp",
+      "target": "s:9Scenarios5FrameV"
+    },
+    {
+      "kind": "memberOf",
+      "source": "s:9Scenarios5FrameV7outcome9MochiCore7OutcomeVvp",
+      "target": "s:9Scenarios5FrameV"
+    }
+  ]
+}
