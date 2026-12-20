@@ -1,4 +1,4 @@
-module github.com/wuwe1/toolkits/proxy-speed
+module github.com/wuwe1/toolkits/proxies
 
 go 1.27.4
 

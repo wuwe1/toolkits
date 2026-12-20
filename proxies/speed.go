@@ -1,5 +1,3 @@
-// proxy-speed measures what each node of a proxy subscription gives: a download's speed, the
-// latency of one exchange, and how many UDP datagrams come back.
 package main
 
 import (
@@ -23,10 +21,9 @@ import (
 	"github.com/metacubex/mihomo/adapter"
 	C "github.com/metacubex/mihomo/constant"
 	mihomolog "github.com/metacubex/mihomo/log"
-	"gopkg.in/yaml.v3"
 )
 
-const usage = `usage: proxy-speed [flags] < proxies
+const speedUsage = `usage: proxies speed [flags] < proxies
 
 Reads nodes on stdin in the Clash/mihomo format, as YAML or JSON: a list of proxies, or a
 document with a proxies list (a subscription as downloaded). Nodes hold passwords, so they are
@@ -107,38 +104,19 @@ type node struct {
 // parse reads the nodes of a proxies list. A node mihomo cannot build stays in the list with
 // its problem; a list that is none, or names a node twice, is an error.
 func parse(data []byte) ([]node, []map[string]any, error) {
-	var doc any
-	if err := yaml.Unmarshal(data, &doc); err != nil {
-		return nil, nil, fmt.Errorf("stdin is neither YAML nor JSON: %w", err)
+	configs, err := proxyList(data)
+	if err != nil {
+		return nil, nil, err
 	}
-	if m, ok := doc.(map[string]any); ok {
-		doc = m["proxies"]
-	}
-	list, ok := doc.([]any)
-	if !ok || len(list) == 0 {
-		return nil, nil, errors.New("stdin has no proxies: give a list of nodes, or a document with a proxies list")
-	}
-	seen := map[string]bool{}
 	var nodes []node
-	var configs []map[string]any
-	for i, item := range list {
-		config, ok := item.(map[string]any)
-		name, _ := config["name"].(string)
-		if !ok || name == "" {
-			return nil, nil, fmt.Errorf("proxy %d has no name", i+1)
-		}
-		if seen[name] {
-			return nil, nil, fmt.Errorf("two proxies are named %q", name)
-		}
-		seen[name] = true
-		n := node{name: name}
+	for _, config := range configs {
+		n := node{name: config["name"].(string)}
 		if proxy, err := adapter.ParseProxy(config); err != nil {
 			n.problem = "configuration: " + err.Error()
 		} else {
 			n.proxy = proxy
 		}
 		nodes = append(nodes, n)
-		configs = append(configs, config)
 	}
 	return nodes, configs, nil
 }
@@ -346,31 +324,32 @@ func status(report Report) int {
 	return 1
 }
 
-func main() {
+func speedCommand(args []string) {
 	o := options{gap: 100 * time.Millisecond}
 	o.params.LatencyRequests = 10
-	megabytes := flag.Int64("bytes", 10, "stop a download after this many MB")
-	flag.IntVar(&o.params.ConnectRequests, "connects", 10, "requests per node, each on a new connection")
-	flag.IntVar(&o.params.Rounds, "rounds", 3, "download through every node this many times")
-	flag.StringVar(&o.params.ExitSite, "exit", "https://www.cloudflare.com/cdn-cgi/trace", "the URL that says where a request came from, as Cloudflare's /cdn-cgi/trace does")
-	flag.StringVar(&o.params.File, "file", "https://dl.google.com/chrome/mac/universal/stable/GGRO/googlechrome.dmg", "the file to download")
-	flag.DurationVar(&o.timeout, "timeout", 8*time.Second, "stop a download after this long, the connection included")
-	flag.StringVar(&o.params.Site, "site", "https://www.gstatic.com/generate_204", "the URL latency is measured to")
-	flag.StringVar(&o.params.Stun, "stun", "stun.cloudflare.com:3478", "the STUN server, host:port; an IP skips the lookup through a node")
-	flag.IntVar(&o.params.UDPRequests, "requests", 15, "STUN requests per node, 100ms apart")
-	flag.BoolVar(&o.baseline, "baseline", true, "also measure the connection without any node")
-	asJSON := flag.Bool("json", false, "print the results as JSON")
-	flag.Usage = func() {
-		fmt.Fprint(flag.CommandLine.Output(), usage)
-		flag.PrintDefaults()
+	fs := flag.NewFlagSet("proxies speed", flag.ExitOnError)
+	megabytes := fs.Int64("bytes", 10, "stop a download after this many MB")
+	fs.IntVar(&o.params.ConnectRequests, "connects", 10, "requests per node, each on a new connection")
+	fs.IntVar(&o.params.Rounds, "rounds", 3, "download through every node this many times")
+	fs.StringVar(&o.params.ExitSite, "exit", "https://www.cloudflare.com/cdn-cgi/trace", "the URL that says where a request came from, as Cloudflare's /cdn-cgi/trace does")
+	fs.StringVar(&o.params.File, "file", "https://dl.google.com/chrome/mac/universal/stable/GGRO/googlechrome.dmg", "the file to download")
+	fs.DurationVar(&o.timeout, "timeout", 8*time.Second, "stop a download after this long, the connection included")
+	fs.StringVar(&o.params.Site, "site", "https://www.gstatic.com/generate_204", "the URL latency is measured to")
+	fs.StringVar(&o.params.Stun, "stun", "stun.cloudflare.com:3478", "the STUN server, host:port; an IP skips the lookup through a node")
+	fs.IntVar(&o.params.UDPRequests, "requests", 15, "STUN requests per node, 100ms apart")
+	fs.BoolVar(&o.baseline, "baseline", true, "also measure the connection without any node")
+	asJSON := fs.Bool("json", false, "print the results as JSON")
+	fs.Usage = func() {
+		fmt.Fprint(fs.Output(), speedUsage)
+		fs.PrintDefaults()
 	}
-	flag.Parse()
+	fs.Parse(args)
 	fail := func(format string, args ...any) {
-		fmt.Fprintf(os.Stderr, "proxy-speed: "+format+"\n", args...)
+		fmt.Fprintf(os.Stderr, "proxies speed: "+format+"\n", args...)
 		os.Exit(2)
 	}
-	if flag.NArg() > 0 {
-		fail("unexpected argument %q: nodes are read from stdin", flag.Arg(0))
+	if fs.NArg() > 0 {
+		fail("unexpected argument %q: nodes are read from stdin", fs.Arg(0))
 	}
 	if *megabytes < 1 || o.timeout <= 0 || o.params.UDPRequests < 1 || o.params.Rounds < 1 || o.params.ConnectRequests < 1 {
 		fail("-bytes, -rounds, -timeout, -requests and -connects must be positive")
