@@ -19,5 +19,6 @@
     "noFallthroughCasesInSwitch": true,
     "paths": { "@/*": ["./app/src/*"] }
   },
-  "include": ["app/src", "model.ts", "ir.ts"]
+  "include": ["app/src", "model.ts", "ir.ts"],
+  "exclude": ["app/src/*.test.ts"]
 }

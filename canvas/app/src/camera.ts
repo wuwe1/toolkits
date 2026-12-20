@@ -14,12 +14,15 @@ export type View = { x: number; y: number; k: number };
  */
 export class Camera {
   static readonly SLOP = 6;
+  /** How long, in ms, the view stays still before the world is painted sharp again. */
+  static readonly SETTLE = 200;
   view: View;
   auto = false;
   private pointers = new Map<number, { x: number; y: number }>();
   private start: { x: number; y: number } | null = null;
   private pinch: { distance: number; x: number; y: number } | null = null;
   private gestureScale = 1;
+  private settle: ReturnType<typeof setTimeout> | undefined;
   private readonly viewport: HTMLElement;
   private readonly world: HTMLElement;
   private readonly onChange: (view: View, auto: boolean) => void;
@@ -40,6 +43,12 @@ export class Camera {
     this.auto = auto;
     const { x, y, k } = this.view;
     this.world.style.transform = `translate(${x}px, ${y}px) scale(${k})`;
+    // Without a layer of its own, every frame of a pan or a pinch painted every picture again.
+    // Chrome keeps such a layer's pixels at the scale they were painted at, so a view
+    // zoomed in stays blurry until the layer goes; it goes once the view has been still a moment.
+    this.world.style.willChange = "transform";
+    clearTimeout(this.settle);
+    this.settle = setTimeout(() => (this.world.style.willChange = ""), Camera.SETTLE);
     // What on the canvas keeps a readable size as it zooms out reads this (Flow.tsx).
     this.world.style.setProperty("--zoom", String(k));
     this.onChange(this.view, auto);
@@ -183,6 +192,7 @@ export class Camera {
     return () => {
       for (const [name, listener] of listeners) this.viewport.removeEventListener(name, listener);
       resized.disconnect();
+      clearTimeout(this.settle);
     };
   }
 }

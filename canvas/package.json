@@ -5,7 +5,7 @@
   "scripts": {
     "build": "vite build",
     "check": "tsc -b",
-    "test": "node --test server/*.test.ts adapters/*/*.test.ts"
+    "test": "node --test server/*.test.ts adapters/*/*.test.ts app/src/*.test.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",

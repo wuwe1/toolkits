@@ -71,8 +71,12 @@ export type ViewFlow = {
  */
 export type FlowLabel = { text: string; x: number; y: number; width: number; height: number; line: "top" | "bottom" | "middle" };
 
-/** A picture's URLs, light and dark, at its size in points. */
-export type Picture = { light: string; dark?: string; width: number; height: number };
+/**
+ * A picture's URLs, light and dark, at its size in points. `thumbnail`, when the server made one,
+ * is the same picture a fraction as wide, `width` in pixels: what the viewer shows while the
+ * picture is small on screen.
+ */
+export type Picture = { light: string; dark?: string; width: number; height: number; thumbnail?: { light: string; dark?: string; width: number } };
 
 export type ViewStep = { actor: string; caption: string; detail: string[] };
 

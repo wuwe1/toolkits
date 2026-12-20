@@ -83,14 +83,25 @@ function declaration(d: Declaration, file: string | undefined, context: Context,
 /** Where the viewer loads a picture from: the server's address for it, or the bytes inline. */
 export type PictureURL = (src: string) => string;
 
+/** Where the viewer loads a picture's thumbnail from, and its width in pixels; none for a picture without one. */
+export type ThumbnailURL = (src: string) => { url: string; width: number } | undefined;
+
 /** Everything the view needs that comes from outside the canvas: pictures, diagrams and flows laid out. */
-export type Resources = { picture: PictureURL; diagrams: Map<string, string>; flows: Map<string, FlowLayout> };
+export type Resources = { picture: PictureURL; thumbnail?: ThumbnailURL; diagrams: Map<string, string>; flows: Map<string, FlowLayout> };
 
 /** How long an arrowhead is; the line stops where it starts. */
 const HEAD = 10;
 
 function picture(image: Image, resources: Resources): Picture {
-  return { light: resources.picture(image.src), ...(image.dark ? { dark: resources.picture(image.dark) } : {}), width: image.width, height: image.height };
+  const light = resources.thumbnail?.(image.src);
+  const dark = image.dark ? resources.thumbnail?.(image.dark) : undefined;
+  return {
+    light: resources.picture(image.src),
+    ...(image.dark ? { dark: resources.picture(image.dark) } : {}),
+    width: image.width,
+    height: image.height,
+    ...(light ? { thumbnail: { light: light.url, ...(dark ? { dark: dark.url } : {}), width: light.width } } : {}),
+  };
 }
 
 function content(b: Board, context: Context, resources: Resources): ViewContent {

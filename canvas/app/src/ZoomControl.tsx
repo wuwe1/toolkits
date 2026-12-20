@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
+import { useZoomPercent } from "@/zoom";
 
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -22,12 +23,13 @@ const ITEMS: [ZoomAction, string, string][] = [
 ];
 
 /** The canvas's only floating control: the zoom it is at, and a menu to change it. */
-export function ZoomControl({ zoom, onZoom, className }: { zoom: number; onZoom: (action: ZoomAction) => void; className?: string }) {
+export function ZoomControl({ onZoom, className }: { onZoom: (action: ZoomAction) => void; className?: string }) {
+  const percent = useZoomPercent();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="sm" className={cn("h-8 gap-0.5 rounded-full pr-2 pl-3 text-xs font-medium tabular-nums", className)} aria-label="缩放">
-          {Math.round(zoom * 100)}%
+          {percent}%
           <ChevronDown className="size-3.5 opacity-60" />
         </Button>
       </DropdownMenuTrigger>

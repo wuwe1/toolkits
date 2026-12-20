@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { placeOf, ProblemBody, problemsOf } from "@/Problems";
 import { Sidebar } from "@/Sidebar";
 import { useTheme } from "@/theme";
+import { zoom } from "@/zoom";
 import { shortcut, type ZoomAction, ZoomControl } from "@/ZoomControl";
 import type { Problem, View, ViewPage } from "../../server/view.ts";
 
@@ -26,7 +27,6 @@ export function App({ initial }: { initial: View }) {
   const [revealing, setRevealing] = useState<string | null>(null);
   const [panel, setPanel] = useState(() => localStorage.getItem("panel") !== "closed");
   const [sheet, setSheet] = useState(false);
-  const [zoom, setZoom] = useState(1);
   const camera = useRef<Camera | null>(null);
   const search = useRef<HTMLInputElement | null>(null);
 
@@ -36,13 +36,40 @@ export function App({ initial }: { initial: View }) {
   // A served canvas hears when its content or the viewer itself changes.
   useEffect(() => {
     if (!initial.live) return;
-    const events = new EventSource("events");
-    events.addEventListener("message", async ({ data }) => {
-      if (data === "reload") return location.reload();
-      setView(await (await fetch("view.json")).json());
-    });
-    return () => events.close();
-  }, [initial.live]);
+    let last = JSON.stringify(initial);
+    const update = async () => {
+      const text = await (await fetch("view.json")).text();
+      if (text === last) return;
+      last = text;
+      setView(JSON.parse(text));
+    };
+    const viewer = document.querySelector<HTMLScriptElement>("script[type=module][src]")?.src;
+    const rebuilt = async () => viewer && !(await (await fetch("./", { cache: "no-store" })).text()).includes(new URL(viewer).pathname.split("/").pop()!);
+    let events: EventSource | null = null;
+    const listen = () => {
+      events = new EventSource("events");
+      events.addEventListener("message", ({ data }) => (data === "reload" ? location.reload() : void update()));
+    };
+    // A stream holds one of the six connections Chrome opens to a host for as long as it is open,
+    // and a seventh tab's pictures waited behind them. A hidden tab lets its stream go, and catches
+    // up on what it missed when shown again.
+    const visibility = async () => {
+      if (document.hidden) {
+        events?.close();
+        events = null;
+      } else if (!events) {
+        listen();
+        if (await rebuilt()) location.reload();
+        else await update();
+      }
+    };
+    if (!document.hidden) listen();
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      document.removeEventListener("visibilitychange", visibility);
+      events?.close();
+    };
+  }, [initial]);
 
   /** Opens a declaration in the panel, or goes to the frame a reference names. */
   const follow = useCallback(
@@ -146,7 +173,6 @@ export function App({ initial }: { initial: View }) {
           onRevealed={() => setRevealing(null)}
           onFollow={follow}
           onEmptyTap={() => setDetail({ open: null, trail: [] })}
-          onZoom={setZoom}
         />
         {panel && <aside className={cn("fixed top-3 bottom-3 left-3 hidden w-[248px] flex-col overflow-hidden rounded-2xl md:flex", glass)}>{sidebar(() => setPanel(false))}</aside>}
         <div className={cn("fixed top-[max(12px,env(safe-area-inset-top))] left-[max(12px,env(safe-area-inset-left))]", panel && "md:hidden")}>
@@ -182,7 +208,7 @@ export function App({ initial }: { initial: View }) {
             detail.open && "max-md:hidden md:right-[544px]",
           )}
         >
-          <ZoomControl zoom={zoom} onZoom={zoomBy} />
+          <ZoomControl onZoom={zoomBy} />
         </div>
         {detail.open && view.details[detail.open] && (
           <DetailPanel
@@ -278,7 +304,6 @@ function Canvas({
   onRevealed,
   onFollow,
   onEmptyTap,
-  onZoom,
 }: {
   index: number;
   page: ViewPage;
@@ -291,12 +316,9 @@ function Canvas({
   onRevealed: () => void;
   onFollow: (ref: string) => void;
   onEmptyTap: () => void;
-  onZoom: (k: number) => void;
 }) {
   const viewport = useRef<HTMLDivElement>(null);
   const world = useRef<HTMLDivElement>(null);
-  const onZoomRef = useRef(onZoom);
-  onZoomRef.current = onZoom;
 
   useLayoutEffect(() => {
     // A view the camera fitted by itself is not kept: the next visit fits again, to what is there then.
@@ -304,10 +326,9 @@ function Canvas({
       if (auto) delete views[index];
       else views[index] = v;
       sessionStorage.setItem("views", JSON.stringify(views));
-      onZoomRef.current(Math.round(v.k * 100) / 100);
+      zoom.set(v.k);
     });
     camera.current = c;
-    onZoomRef.current(Math.round(c.view.k * 100) / 100);
     return c.attach();
   }, [index, camera]);
 

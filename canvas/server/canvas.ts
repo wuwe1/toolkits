@@ -9,7 +9,8 @@ import { type Output, parse } from "./ir.ts";
 import { assemble, boardPictures, isBoard, type Manifest, readManifest } from "./layout.ts";
 import { layout } from "./diagram.ts";
 import { type FlowLayout, layoutFlow } from "./flow.ts";
-import { type PictureURL, view } from "./page.ts";
+import { type PictureURL, type ThumbnailURL, view } from "./page.ts";
+import { Thumbnails } from "./thumbnail.ts";
 import type { Problem, View } from "./view.ts";
 
 /** The viewer (app/), built by Vite into dist/. */
@@ -88,8 +89,11 @@ class Project {
     this.manifest = readManifest(readFileSync(this.path, "utf8"));
   }
 
-  /** A served viewer asks the server for each picture; a built page carries them inline. */
-  async view(live: boolean): Promise<{ view: View; pictures: Set<string> }> {
+  /**
+   * A served viewer asks the server for each picture, and for its thumbnail when `thumbnails` can
+   * make one; a built page carries the pictures inline.
+   */
+  async view(live: boolean, thumbnails?: Thumbnails): Promise<{ view: View; pictures: Set<string> }> {
     const { canvas, problems: placing } = assemble(this.manifest, this.outputs);
     // A failed adapter's last good output stays on the canvas, marked as not updated.
     const problems: Problem[] = [...this.failures].map(([adapter, failure]) => ({
@@ -108,9 +112,17 @@ class Project {
         }
       }
     }
+    const mtime = (src: string) => Math.round(statSync(resolve(this.root, src), { throwIfNoEntry: false })?.mtimeMs ?? 0);
     const picture: PictureURL = live
-      ? (src) => `pictures/${encodeURIComponent(src)}?${Math.round(statSync(resolve(this.root, src), { throwIfNoEntry: false })?.mtimeMs ?? 0)}`
+      ? (src) => `pictures/${encodeURIComponent(src)}?${mtime(src)}`
       : (src) => `data:image/png;base64,${statSync(resolve(this.root, src), { throwIfNoEntry: false }) ? readFileSync(resolve(this.root, src)).toString("base64") : ""}`;
+    const thumbnail: ThumbnailURL | undefined =
+      live && thumbnails?.available
+        ? (src) => {
+            const width = thumbnails.widthOf(resolve(this.root, src));
+            return width ? { url: `thumbnails/${encodeURIComponent(src)}?${mtime(src)}`, width } : undefined;
+          }
+        : undefined;
     const diagrams = new Map<string, string>();
     const flows = new Map<string, FlowLayout>();
     for (const board of boards) {
@@ -122,7 +134,7 @@ class Project {
         problems.push({ summary: "没能排出这张图；详情是排版器的报错", detail: (error as Error).message, at: { fragment: board.id } });
       }
     }
-    return { view: view(canvas, { stamp: await stamp(this.root), live, problems, picture, diagrams, flows }), pictures: shown };
+    return { view: view(canvas, { stamp: await stamp(this.root), live, problems, picture, thumbnail, diagrams, flows }), pictures: shown };
   }
 }
 
@@ -136,6 +148,9 @@ const TYPES: Record<string, string> = {
 
 async function serve(path: string, host: string, port: number) {
   const project = new Project(path);
+  // Kept across restarts: a picture's thumbnail is made again only once the picture changes.
+  const thumbnails = new Thumbnails(resolve(viewerRoot, "node_modules/.cache/thumbnails"));
+  const warm = () => void thumbnails.warm([...shown].map((src) => resolve(project.root, src))).catch(() => {});
   const clients = new Set<ServerResponse>();
   const tell = (what: "view" | "reload") => {
     for (const client of clients) client.write(`data: ${what}\n\n`);
@@ -151,7 +166,8 @@ async function serve(path: string, host: string, port: number) {
     });
   }
   await project.run();
-  let { view: current, pictures: shown } = await project.view(true);
+  let { view: current, pictures: shown } = await project.view(true, thumbnails);
+  warm();
   const pending = new Set<string>();
   let busy = false;
 
@@ -174,7 +190,8 @@ async function serve(path: string, host: string, port: number) {
       // slow one that a change also reruns.
       for (const name of new Set(names.filter((n) => n in project.manifest.adapters))) {
         await project.run([name]);
-        ({ view: current, pictures: shown } = await project.view(true));
+        ({ view: current, pictures: shown } = await project.view(true, thumbnails));
+        warm();
         tell("view");
       }
     }
@@ -212,6 +229,22 @@ async function serve(path: string, host: string, port: number) {
       } catch {
         return response.writeHead(404).end();
       }
+    }
+    if (url.pathname.startsWith("/thumbnails/")) {
+      const src = decodeURIComponent(url.pathname.slice("/thumbnails/".length));
+      if (!shown.has(src)) return response.writeHead(404).end();
+      const source = resolve(project.root, src);
+      // A thumbnail that could not be made, or was replaced as an adapter rewrote its picture, goes
+      // out as the picture itself.
+      void thumbnails
+        .get(source)
+        .then((file) => readFileSync(file ?? source))
+        .catch(() => readFileSync(source))
+        .then(
+          (bytes) => response.writeHead(200, { "content-type": "image/png", "cache-control": "max-age=31536000, immutable" }).end(bytes),
+          () => response.writeHead(404).end(),
+        );
+      return;
     }
     if (url.pathname === "/view.json") {
       return response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(current));

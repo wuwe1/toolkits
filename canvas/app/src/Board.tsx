@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils";
 import { grow } from "@/grow";
 import { type BoardProblems, Hole, ProblemChip } from "@/Problems";
 import { Storyboard } from "@/Storyboard";
+import { useDark } from "@/theme";
+import { useFull } from "@/zoom";
 import type { Picture as PictureData, ViewBoard } from "../../server/view.ts";
 
 /**
@@ -96,33 +98,58 @@ export function Section({
 }
 
 /**
- * A picture in light and dark; the theme shows one. One that does not load shows an empty state
- * in its place; the missing file is reported as a problem on the frame.
+ * A picture in the theme's variant: one without a dark variant shows its light one in both. While
+ * it is small on screen it shows its thumbnail, and the full image over it once it is not. One
+ * that does not load shows an empty state in its place; the missing file is reported as a problem
+ * on the frame.
  */
 export function Picture({ picture, className }: { picture: PictureData; className?: string }) {
   const size = { width: picture.width, height: picture.height };
-  const [broken, setBroken] = useState({ light: false, dark: false });
-  const lost = (variant: "light" | "dark") => () => setBroken((b) => ({ ...b, [variant]: true }));
-  // Which variant each theme shows: a picture without a dark one shows its light one in both.
-  const lightGone = broken.light;
-  const darkGone = picture.dark ? broken.dark : broken.light;
+  const dark = useDark() && picture.dark !== undefined;
+  const src = (dark && picture.dark) || picture.light;
+  const thumbnail = dark ? picture.thumbnail?.dark : picture.thumbnail?.light;
+  const full = useFull(picture.width, thumbnail ? picture.thumbnail?.width : undefined);
+  const shown = thumbnail ?? src;
+  const [broken, setBroken] = useState<string | null>(null);
+  const gone = broken === shown;
   return (
     <div className={cn("relative overflow-hidden rounded-[28px] ring-1 ring-border", className)} style={size}>
-      <img src={picture.light} {...size} alt="" draggable={false} onError={lost("light")} className={cn("block", picture.dark && "dark:hidden", lightGone && "invisible")} />
-      {picture.dark && <img src={picture.dark} {...size} alt="" draggable={false} onError={lost("dark")} className={cn("hidden dark:block", darkGone && "invisible")} />}
-      {(lightGone || darkGone) && (
-        <div
-          className={cn(
-            "absolute inset-0 flex-col items-center justify-center gap-3 bg-foreground/[0.03] text-[15px] text-muted-foreground",
-            lightGone ? "flex" : "hidden",
-            darkGone ? "dark:flex" : "dark:hidden",
-          )}
-        >
+      <img
+        src={shown}
+        {...size}
+        alt=""
+        draggable={false}
+        decoding="async"
+        // A full image far off screen waits until the view nears it; a thumbnail is small enough to load at once.
+        loading={thumbnail ? undefined : "lazy"}
+        onError={() => setBroken(shown)}
+        className={cn("block", gone && "invisible")}
+      />
+      {thumbnail && full && !gone && <Sharp key={src} src={src} size={size} />}
+      {gone && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-foreground/[0.03] text-[15px] text-muted-foreground">
           <ImageOff className="size-8 opacity-60" />
           图片不存在
         </div>
       )}
     </div>
+  );
+}
+
+/** A full image over its thumbnail, shown once decoded: zooming in never flashes an empty frame. */
+function Sharp({ src, size }: { src: string; size: { width: number; height: number } }) {
+  const [ready, setReady] = useState(false);
+  return (
+    <img
+      src={src}
+      {...size}
+      alt=""
+      draggable={false}
+      decoding="async"
+      loading="lazy"
+      onLoad={(event) => void event.currentTarget.decode().finally(() => setReady(true))}
+      className={cn("absolute inset-0", !ready && "invisible")}
+    />
   );
 }
 

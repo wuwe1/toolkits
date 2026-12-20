@@ -16,5 +16,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["*.ts", "server/*.ts", "adapters/*/*.ts"]
+  "include": ["*.ts", "server/*.ts", "adapters/*/*.ts", "app/src/*.test.ts"]
 }
