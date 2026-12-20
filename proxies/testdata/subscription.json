@@ -1,0 +1,121 @@
+[
+  {
+    "type": "shadowsocks",
+    "tag": "ss plain",
+    "server": "203.0.113.1",
+    "server_port": 8388,
+    "method": "aes-256-gcm",
+    "password": "example-ss-password"
+  },
+  {
+    "type": "shadowsocks",
+    "tag": "ss obfs",
+    "server": "ss.example.com",
+    "server_port": 8389,
+    "method": "chacha20-ietf-poly1305",
+    "password": "example-obfs-password",
+    "plugin": "obfs-local",
+    "plugin_opts": "obfs=tls;obfs-host=cdn.example.com",
+    "network": "tcp"
+  },
+  {
+    "type": "anytls",
+    "tag": "anytls",
+    "server": "anytls.example.com",
+    "server_port": 443,
+    "password": "example-anytls-password",
+    "idle_session_check_interval": "30s",
+    "idle_session_timeout": "60s",
+    "min_idle_session": 2,
+    "tls": {
+      "enabled": true,
+      "server_name": "anytls.example.com",
+      "insecure": true,
+      "utls": {
+        "enabled": true,
+        "fingerprint": "chrome"
+      }
+    }
+  },
+  {
+    "type": "hysteria2",
+    "tag": "hysteria2 hopping",
+    "server": "hy2.example.com",
+    "server_ports": [
+      "20000:20100",
+      "443:443"
+    ],
+    "hop_interval": "15s",
+    "up_mbps": 50,
+    "down_mbps": 200,
+    "password": "example-hy2-password",
+    "obfs": {
+      "type": "salamander",
+      "password": "example-salamander-password"
+    },
+    "tls": {
+      "enabled": true,
+      "server_name": "hy2.example.com",
+      "alpn": [
+        "h3"
+      ]
+    }
+  },
+  {
+    "type": "trojan",
+    "tag": "trojan ws",
+    "server": "203.0.113.2",
+    "server_port": 443,
+    "password": "example-trojan-password",
+    "tls": {
+      "enabled": true,
+      "server_name": "trojan.example.com"
+    },
+    "transport": {
+      "type": "ws",
+      "path": "/ws",
+      "headers": {
+        "Host": "trojan.example.com"
+      },
+      "max_early_data": 2048,
+      "early_data_header_name": "Sec-WebSocket-Protocol"
+    }
+  },
+  {
+    "type": "vless",
+    "tag": "vless reality",
+    "server": "203.0.113.3",
+    "server_port": 443,
+    "uuid": "00000000-0000-4000-8000-000000000001",
+    "flow": "xtls-rprx-vision",
+    "tls": {
+      "enabled": true,
+      "server_name": "www.example.com",
+      "utls": {
+        "enabled": true,
+        "fingerprint": "chrome"
+      },
+      "reality": {
+        "enabled": true,
+        "public_key": "ExampleExampleExampleExampleExampleExample0",
+        "short_id": "0123abcd"
+      }
+    }
+  },
+  {
+    "type": "vmess",
+    "tag": "vmess grpc",
+    "server": "vmess.example.com",
+    "server_port": 443,
+    "uuid": "00000000-0000-4000-8000-000000000002",
+    "security": "auto",
+    "network": "tcp",
+    "tls": {
+      "enabled": true
+    },
+    "transport": {
+      "type": "grpc",
+      "service_name": "example-service"
+    }
+  }
+]

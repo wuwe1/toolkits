@@ -11,7 +11,7 @@ Small tools, each in its own directory. One flake builds them all:
 - [ghostty-theme-picker](ghostty-theme-picker): pick Ghostty's light and dark theme, and see it at once (macOS)
 - [macctl](macctl): operate macOS apps via JSON, including background AX controls and Numbers tables
 - [peek](peek): record a single window or keep windows, videos, files, herdr panes or the camera in a floating stack (macOS)
-- [proxies](proxies): each node of a Clash/mihomo proxies list measured through mihomo itself by `proxies speed`: download speed, latency, UDP answers; a table or JSON
+- [proxies](proxies): the nodes of a Clash/mihomo subscription: `proxies speed` measures each through mihomo itself (download speed, latency, UDP answers; a table or JSON), `proxies convert` prints them as sing-box outbounds
 - [quicklook](quicklook): Finder's Quick Look panel from the terminal (macOS)
 - [sessions](sessions): Claude Code sessions across projects and terminals: resume, save and restore into herdr, render as an image
 - [skydive-reader](skydive-reader): read Chinese passages aloud in order with a local Qwen3 voice and revisit finished cards (Apple silicon)

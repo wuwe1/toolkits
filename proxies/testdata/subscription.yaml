@@ -1,0 +1,87 @@
+# A subscription as a provider sends it, made up: documentation addresses (RFC 5737), example.com
+# names (RFC 2606) and passwords nobody uses.
+mixed-port: 7890
+proxies:
+  - name: ss plain
+    type: ss
+    server: 203.0.113.1
+    port: 8388
+    cipher: aes-256-gcm
+    password: example-ss-password
+    udp: true
+  - name: ss obfs
+    type: ss
+    server: ss.example.com
+    port: "8389"
+    cipher: chacha20-ietf-poly1305
+    password: example-obfs-password
+    plugin: obfs
+    plugin-opts:
+      mode: tls
+      host: cdn.example.com
+  - name: anytls
+    type: anytls
+    server: anytls.example.com
+    port: 443
+    password: example-anytls-password
+    sni: anytls.example.com
+    skip-cert-verify: true
+    client-fingerprint: chrome
+    udp: true
+    idle-session-check-interval: 30
+    idle-session-timeout: 60
+    min-idle-session: 2
+  - name: hysteria2 hopping
+    type: hysteria2
+    server: hy2.example.com
+    ports: 20000-20100,443
+    hop-interval: 15
+    password: example-hy2-password
+    up: 50 Mbps
+    down: 200
+    obfs: salamander
+    obfs-password: example-salamander-password
+    sni: hy2.example.com
+    alpn: [h3]
+  - name: trojan ws
+    type: trojan
+    server: 203.0.113.2
+    port: 443
+    password: example-trojan-password
+    sni: trojan.example.com
+    udp: true
+    network: ws
+    ws-opts:
+      path: /ws?ed=2048
+  - name: vless reality
+    type: vless
+    server: 203.0.113.3
+    port: 443
+    uuid: 00000000-0000-4000-8000-000000000001
+    flow: xtls-rprx-vision
+    tls: true
+    servername: www.example.com
+    client-fingerprint: chrome
+    reality-opts:
+      public-key: ExampleExampleExampleExampleExampleExample0
+      short-id: 0123abcd
+    udp: true
+  - name: vmess grpc
+    type: vmess
+    server: vmess.example.com
+    port: 443
+    uuid: 00000000-0000-4000-8000-000000000002
+    alterId: 0
+    cipher: auto
+    tls: true
+    network: grpc
+    grpc-opts:
+      grpc-service-name: example-service
+    smux:
+      enabled: true
+  - name: tuic
+    type: tuic
+    server: tuic.example.com
+    port: 443
+    uuid: 00000000-0000-4000-8000-000000000003
+    password: example-tuic-password

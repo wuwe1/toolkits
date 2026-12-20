@@ -1,5 +1,5 @@
 // proxies works on the nodes of a Clash/mihomo subscription: it measures what each gives through
-// mihomo itself.
+// mihomo itself, or converts them to sing-box outbounds.
 package main
 
 import (
@@ -14,6 +14,7 @@ const usage = `usage: proxies <command> [flags]
 
 commands:
   speed    measure each node through mihomo: download speed, latency, UDP answers
+  convert  print the nodes as sing-box outbounds
   help     print this
 
 proxies <command> -h prints a command's flags.
@@ -27,6 +28,8 @@ func main() {
 	switch command, args := os.Args[1], os.Args[2:]; command {
 	case "speed":
 		speedCommand(args)
+	case "convert":
+		os.Exit(convertCommand(args, os.Stdin, os.Stdout, os.Stderr))
 	case "help", "-h", "-help", "--help":
 		fmt.Print(usage)
 	default:
