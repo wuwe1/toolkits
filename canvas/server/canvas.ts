@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execFile, spawn } from "node:child_process";
-import { readFileSync, statSync, watch, writeFileSync } from "node:fs";
+import { type FSWatcher, readFileSync, statSync, watch, writeFileSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
 import { dirname, extname, resolve } from "node:path";
 import { parseArgs, promisify } from "node:util";
@@ -164,6 +164,7 @@ async function serve(path: string, host: string, port: number) {
       if (names.includes("")) {
         try {
           project.reload();
+          watchAdapters();
           names.push(...Object.keys(project.manifest.adapters));
         } catch (error) {
           console.error(JSON.stringify({ error: (error as Error).message }));
@@ -189,9 +190,16 @@ async function serve(path: string, host: string, port: number) {
     }, 400));
   };
   watch(resolve(path), touched(""));
-  for (const [name, adapter] of Object.entries(project.manifest.adapters)) {
-    for (const watched of adapter.watch ?? []) watch(resolve(project.root, watched), { recursive: true }, touched(name));
+  // Again whenever canvas.json changes: an adapter added there, or a path added to one, is watched
+  // from then on, not only after a restart.
+  let adapterWatchers: FSWatcher[] = [];
+  function watchAdapters() {
+    for (const watcher of adapterWatchers) watcher.close();
+    adapterWatchers = Object.entries(project.manifest.adapters).flatMap(([name, adapter]) =>
+      (adapter.watch ?? []).map((watched) => watch(resolve(project.root, watched), { recursive: true }, touched(name))),
+    );
   }
+  watchAdapters();
 
   createServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://canvas");
