@@ -5,6 +5,7 @@ Small tools, each in its own directory. One flake builds them all:
     nix run github:wuwe1/toolkits#<tool>
     nix profile install github:wuwe1/toolkits#<tool>
 
+- [asr](asr): speech to text on Apple silicon, one model (Qwen3-ASR) for every program: `asr-server`, the OpenAI Audio API with the model kept loaded, and `asr` for files
 - [gh-attachment](gh-attachment): upload images or videos as GitHub user attachments and print their URLs, with gh's token
 - [ghostty-theme-picker](ghostty-theme-picker): pick Ghostty's light and dark theme, and see it at once (macOS)
 - [macctl](macctl): operate macOS apps via JSON, including background AX controls and Numbers tables

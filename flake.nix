@@ -1,8 +1,18 @@
 {
   description = "Small tools, each in its own directory";
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+  # Python environments from a uv.lock (asr)
+  inputs.pyproject-nix.url = "github:pyproject-nix/pyproject.nix";
+  inputs.pyproject-nix.inputs.nixpkgs.follows = "nixpkgs";
+  inputs.uv2nix.url = "github:pyproject-nix/uv2nix";
+  inputs.uv2nix.inputs.nixpkgs.follows = "nixpkgs";
+  inputs.uv2nix.inputs.pyproject-nix.follows = "pyproject-nix";
+  inputs.pyproject-build-systems.url = "github:pyproject-nix/build-system-pkgs";
+  inputs.pyproject-build-systems.inputs.nixpkgs.follows = "nixpkgs";
+  inputs.pyproject-build-systems.inputs.pyproject-nix.follows = "pyproject-nix";
+  inputs.pyproject-build-systems.inputs.uv2nix.follows = "uv2nix";
   outputs =
-    { nixpkgs, ... }:
+    { nixpkgs, pyproject-nix, uv2nix, pyproject-build-systems, ... }:
     let
       lib = nixpkgs.lib;
       systems = [ "aarch64-darwin" "x86_64-darwin" "aarch64-linux" "x86_64-linux" ];
@@ -14,7 +24,8 @@
       packages = each (
         pkgs:
         lib.filterAttrs (_: p: lib.meta.availableOn pkgs.stdenv.hostPlatform p) (
-          lib.mapAttrs (name: _: pkgs.callPackage ./${name}/package.nix { }) tools
+          # A package.nix may also ask for the uv.lock builders
+          lib.mapAttrs (name: _: lib.callPackageWith (pkgs // { inherit pyproject-nix uv2nix pyproject-build-systems; }) ./${name}/package.nix { }) tools
         )
       );
       devShells = each (pkgs: lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
