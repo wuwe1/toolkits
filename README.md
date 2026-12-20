@@ -7,6 +7,7 @@ Small tools, each in its own directory. One flake builds them all:
 
 - [asr](asr): speech to text on Apple silicon, one model (Qwen3-ASR) for every program: `asr-server`, the OpenAI Audio API with the model kept loaded, and `asr` for files
 - [gh-attachment](gh-attachment): upload images or videos as GitHub user attachments and print their URLs, with gh's token
+- [health](health): what a Linux machine would want you to know, on demand over ssh: failed units, nearly full disks, ZFS pools (exits 1 when one is wrong)
 - [ghostty-theme-picker](ghostty-theme-picker): pick Ghostty's light and dark theme, and see it at once (macOS)
 - [macctl](macctl): operate macOS apps via JSON, including background AX controls and Numbers tables
 - [peek](peek): record a single window or keep windows, videos, files, herdr panes or the camera in a floating stack (macOS)
