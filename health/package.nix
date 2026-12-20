@@ -11,10 +11,11 @@
 }:
 writeShellApplication {
   name = "health";
+  # procps first: coreutils has an uptime too, without -p
   runtimeInputs = [
+    procps
     coreutils
     gawk
-    procps
     systemd
   ];
   text = ''
