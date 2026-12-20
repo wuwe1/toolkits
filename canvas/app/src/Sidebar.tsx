@@ -209,9 +209,9 @@ function Tree({ view, page, onPage, onReveal }: SidebarProps) {
                   <ChevronRight className={cn("size-3.5 transition-transform", open.has(p.index) && "rotate-90")} />
                 </button>
               </CollapsibleTrigger>
-              <button type="button" className="flex h-full min-w-0 flex-1 items-center gap-1.5" onClick={() => onPage(p.index)}>
+              <button type="button" className="flex h-full min-w-0 flex-1 items-center gap-1.5" title={p.title} onClick={() => onPage(p.index)}>
                 <span className="truncate">{p.title}</span>
-                <span className="ml-auto pl-2 text-[11px] font-normal text-muted-foreground tabular-nums">{p.frames.length}</span>
+                <Count of={p.frames} />
               </button>
             </div>
             <CollapsibleContent>
@@ -232,15 +232,22 @@ function FrameRow({ frame, depth, onReveal }: { frame: OutlineFrame; depth: numb
   const Icon = ICONS[frame.kind];
   return (
     <>
-      <button type="button" className={cn(row, "text-foreground/85")} style={{ paddingLeft: 8 + depth * 18 }} onClick={() => onReveal(frame.anchor)}>
+      <button type="button" className={cn(row, "text-foreground/85")} style={{ paddingLeft: 8 + depth * 18 }} title={frame.title} onClick={() => onReveal(frame.anchor)}>
         <Icon className="size-3.5 flex-none text-muted-foreground" />
         <span className="truncate">{frame.title}</span>
+        <Count of={frame.children} />
       </button>
       {frame.children.map((child) => (
         <FrameRow key={child.anchor} frame={child} depth={depth + 1} onReveal={onReveal} />
       ))}
     </>
   );
+}
+
+/** How many rows sit directly under this one, the same at every level, open or closed. */
+function Count({ of }: { of: readonly unknown[] }) {
+  if (!of.length) return null;
+  return <span className="ml-auto flex-none pl-2 text-[11px] font-normal text-muted-foreground tabular-nums">{of.length}</span>;
 }
 
 const THEMES: [Theme, string, LucideIcon][] = [

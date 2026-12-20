@@ -190,7 +190,6 @@ export function ProblemsButton({ view, onGo }: { view: View; onGo: (problem: Pro
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>{button}</PopoverTrigger>
           <PopoverContent side="right" align="end" sideOffset={14} className="w-[400px] gap-0 p-0">
-            {/* Not ScrollArea: its viewport lays content out as a table, which defeats truncation. */}
             <div className="max-h-[min(60vh,520px)] overflow-auto">{list}</div>
           </PopoverContent>
         </Popover>

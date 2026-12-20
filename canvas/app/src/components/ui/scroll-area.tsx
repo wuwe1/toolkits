@@ -13,9 +13,14 @@ function ScrollArea({
       className={cn("relative", className)}
       {...props}
     >
+      {/*
+        Radix wraps the children in a div styled inline as `display: table; min-width: 100%`, so it
+        grows to its widest line and `truncate` inside never takes effect. A block wrapper keeps the
+        content at the viewport's width; nothing here scrolls sideways.
+      */}
       <ScrollAreaPrimitive.Viewport
         data-slot="scroll-area-viewport"
-        className="size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1"
+        className="size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 *:block!"
       >
         {children}
       </ScrollAreaPrimitive.Viewport>
