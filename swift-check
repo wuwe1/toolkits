@@ -8,6 +8,7 @@ case "${1:-check}" in
   check)
     "$0" lint
     nix build --no-link .#backstage .#peek .#ghostty-theme-picker .#quicklook .#drop
+    if [[ "$(uname -m)" == arm64 ]]; then nix build --no-link .#skydive-reader; fi
     nix flake check
     nix develop .#drop -c sh -ec '
       cd drop
@@ -40,12 +41,14 @@ case "${1:-check}" in
     mkdir -p .swift-docs
     generate Backstage backstage/*.swift
     generate Peek peek/*.swift
+    generate SkydiveReader skydive-reader/*.swift
     generate GhosttyThemePicker ghostty-theme-picker/*.swift
     generate Drop -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
       -target "$(uname -m)-apple-ios17.0-simulator" drop/App/*.swift drop/Shared/*.swift
     generate DropShare -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
       -target "$(uname -m)-apple-ios17.0-simulator" -application-extension drop/Share/*.swift drop/Shared/*.swift
     nix run .#drop -- --help > .swift-docs/drop.txt
+    if [[ "$(uname -m)" == arm64 ]]; then nix run .#skydive-reader -- --help > .swift-docs/skydive-reader.txt; fi
     ;;
   *) echo 'usage: ./swift-check [check|lint|docs]' >&2; exit 2 ;;
 esac

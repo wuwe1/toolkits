@@ -43,6 +43,7 @@
           ) {
             backstage = ./backstage/Model.swift;
             peek = ./peek/Model.swift;
+            skydive-reader = ./skydive-reader/Model.swift;
             ghostty-theme-picker = ./ghostty-theme-picker/Choice.swift;
           }
         )
