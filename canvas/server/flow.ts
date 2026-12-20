@@ -112,6 +112,7 @@ export async function layoutFlow(flow: Flow): Promise<FlowLayout> {
     else if (kept.kind !== edge.kind) delete kept.kind;
   }
   const arrows = [...merged.values()];
+  if (!arrows.length && !(flow.tabs ?? []).length) return shelves(placed);
   const nodes = [...placed].sort((a, b) => rank(roots, a.id) - rank(roots, b.id));
   // ELK fails (a null dereference inside it) when an edge joins two nodes both held to the first
   // layer; a tab root joined to another by an edge of its own is left to the order alone.
@@ -182,6 +183,35 @@ export async function layoutFlow(flow: Flow): Promise<FlowLayout> {
         ...(edge.kind ? { kind: edge.kind } : {}),
       };
     }),
+  };
+}
+
+/** Between frames laid out in rows, and between rows, besides the caption above each frame. */
+const SHELF = { gap: 96, aspect: 1.6 };
+
+/**
+ * Frames joined by nothing (a catalog of components): ELK's layers would put them all in one
+ * column. They read left to right in the order given instead, a row wrapping at a width that makes
+ * the whole about `aspect` wide, never narrower than the widest frame.
+ */
+function shelves(placed: ReturnType<typeof frames>): FlowLayout {
+  const area = placed.reduce((sum, f) => sum + (f.width + SHELF.gap) * (f.height + CAPTION + SHELF.gap), 0);
+  const limit = Math.max(...placed.map((f) => f.width), Math.sqrt(area * SHELF.aspect));
+  const corner = new Map<string, Point>();
+  let [x, y, row, width] = [0, CAPTION, 0, 0];
+  for (const f of placed) {
+    if (x > 0 && x + f.width > limit) [x, y, row] = [0, y + row + CAPTION + SHELF.gap, 0];
+    corner.set(f.id, { x, y });
+    width = Math.max(width, x + f.width);
+    row = Math.max(row, f.height);
+    x += f.width + SHELF.gap;
+  }
+  return {
+    width,
+    height: y + row,
+    nodes: placed.flatMap((f) => f.at.map((n) => ({ id: n.id, x: corner.get(f.id)!.x + n.x, y: corner.get(f.id)!.y + n.y }))),
+    groups: placed.filter((f) => f.group).map((f) => ({ id: f.id, ...corner.get(f.id)!, width: f.width, height: f.height })),
+    edges: [],
   };
 }
 

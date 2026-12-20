@@ -211,3 +211,27 @@ test("the view hands the viewer each arrow's area and kind, and the areas in col
   assert.deepEqual(content.areas, map.areas);
   assert.deepEqual(content.edges.map((e) => [e.area, e.kind]), [["work", undefined], [undefined, "back"]]);
 });
+
+test("frames joined by nothing read left to right in rows, in the order given, none covering another or its caption", async () => {
+  const small = { ...image, height: 120 };
+  const laid = await layoutFlow({
+    kind: "flow",
+    groups: [{ id: "row", title: "WindowRow" }],
+    nodes: [
+      ...["a", "b", "c"].map((id) => ({ id: `row-${id}`, title: id, image: small, group: "row" })),
+      ...["d", "e", "f", "g", "h"].map(node),
+    ],
+    edges: [],
+  });
+  assert.deepEqual(laid.edges, []);
+  const frames = [
+    ...laid.groups.map((g) => ({ id: g.id, x: g.x, y: g.y - CAPTION, width: g.width, height: g.height + CAPTION })),
+    ...laid.nodes.filter((n) => !n.id.startsWith("row-")).map((n) => ({ id: n.id, x: n.x, y: n.y - CAPTION, width: image.width, height: image.height + CAPTION })),
+  ];
+  for (const [i, a] of frames.entries()) for (const b of frames.slice(i + 1)) assert.ok(!overlaps(a, b), `${a.id} covers ${b.id}`);
+  for (const f of frames) assert.ok(f.x >= 0 && f.y >= 0 && f.x + f.width <= laid.width && f.y + f.height <= laid.height, `${f.id} inside`);
+  const order = [...frames].sort((a, b) => a.y - b.y || a.x - b.x).map((f) => f.id);
+  assert.deepEqual(order, ["row", "d", "e", "f", "g", "h"], "reading order is the order given");
+  assert.ok(new Set(frames.map((f) => f.y)).size > 1, "it wraps instead of running on in one row");
+  assert.ok(laid.width < laid.height * 3, "roughly as wide as it is tall, not one long strip");
+});
