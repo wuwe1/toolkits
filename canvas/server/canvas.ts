@@ -169,9 +169,13 @@ async function serve(path: string, host: string, port: number) {
           console.error(JSON.stringify({ error: (error as Error).message }));
         }
       }
-      await project.run([...new Set(names.filter((n) => n in project.manifest.adapters))]);
-      ({ view: current, pictures: shown } = await project.view(true));
-      tell("view");
+      // One adapter at a time, each shown as soon as it is done: a quick one need not wait for a
+      // slow one that a change also reruns.
+      for (const name of new Set(names.filter((n) => n in project.manifest.adapters))) {
+        await project.run([name]);
+        ({ view: current, pictures: shown } = await project.view(true));
+        tell("view");
+      }
     }
     busy = false;
   }
