@@ -79,8 +79,9 @@
 
 /* Sequence diagrams: lanes, lifelines, one row per step. */
 .content .sequence { position: relative; }
-.content .sequence .lifeline { position: absolute; top: 40px; bottom: 0; border-left: 1.5px dashed var(--border); }
-.content .sequence .heads { display: grid; position: relative; margin-bottom: 18px; }
+/* --border is a card's edge, near the background in dark mode: the lifelines vanished in it. */
+.content .sequence .lifeline { position: absolute; top: 40px; bottom: 0; border-left: 1.5px dashed var(--muted-foreground); opacity: 0.5; }
+.content .sequence .heads { display: grid; position: relative; margin-bottom: 8px; }
 .content .sequence .head { margin: 0 14px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); text-align: center; }
 .content .sequence .head a { color: inherit; display: block; }
 .content .sequence .head a:hover b { color: var(--link); }
@@ -89,11 +90,12 @@
 .content .sequence .head .summary { display: block; margin-top: 4px; font-size: 12px; line-height: 1.35; color: var(--muted-foreground); }
 .content .sequence ol.steps { list-style: none; margin: 0; padding: 0; position: relative; }
 .content .sequence ol.steps li { padding: 0; border: 0; }
-.content .sequence .step { position: relative; padding: 10px 0 0; text-align: center; }
-.content .sequence .step .label { display: block; font-size: 13px; padding: 0 10px; white-space: nowrap; font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+.content .sequence .step { position: relative; padding: 6px 0 0; }
+.content .sequence .step .label, .content .sequence .step .detail { width: max-content; max-width: calc(var(--room) - 20px); overflow-wrap: anywhere; }
+.content .sequence .step .label { display: block; font-size: 12px; line-height: 17px; padding: 0 10px; font-family: ui-monospace, "SF Mono", Menlo, monospace; }
 .content .sequence .step .n { display: inline-block; min-width: 18px; margin-right: 6px; padding: 0 5px; border-radius: 9px; background: var(--muted); color: var(--muted-foreground); font: 11px/18px var(--font-sans); }
-.content .sequence .step .detail { display: block; margin: 2px 12px 0; font-size: 11.5px; color: var(--muted-foreground); overflow-wrap: anywhere; }
-.content .sequence .step .arrow { display: block; position: relative; margin-top: 5px; border-top: 1.5px solid var(--foreground); }
+.content .sequence .step .detail { display: block; margin: 0 10px; font-size: 11.5px; line-height: 16px; color: var(--muted-foreground); }
+.content .sequence .step .arrow { display: block; position: relative; margin-top: 3px; border-top: 1.5px solid var(--foreground); }
 .content .sequence .step.reply .arrow { border-top-style: dashed; border-top-color: var(--muted-foreground); }
 .content .sequence .step .arrow::after { content: ""; position: absolute; top: -5.5px; border: 5px solid transparent; }
 .content .sequence .step.right .arrow::after { right: -1px; border-left: 9px solid var(--foreground); border-right: 0; }

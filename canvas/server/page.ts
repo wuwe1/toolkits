@@ -149,12 +149,15 @@ function sequence(content: Sequence): string {
       return `<div class="head">${p.ref ? `<a data-ref="${escape(p.ref)}">${inner}</a>` : inner}</div>`;
     })
     .join("");
+  const whole = content.participants.length * LANE;
   const rows = content.steps.flatMap((step, i) => {
     const left = Math.min(center(step.from), center(step.to));
     const width = Math.abs(center(step.to) - center(step.from));
     const toward = center(step.to) > center(step.from) ? "right" : "left";
+    // A label runs on from its arrow's left end to the diagram's edge before it wraps: kept to
+    // the arrow, a call between neighbours took four lines.
     const row = [
-      `<li class="step ${step.style} ${toward}" style="margin-left:${left}px;width:${width}px">`,
+      `<li class="step ${step.style} ${toward}" style="margin-left:${left}px;width:${width}px;--room:${whole - left}px">`,
       `<span class="label"><span class="n">${i + 1}</span>${escape(step.label)}</span>`,
       step.detail ? `<span class="detail">${escape(step.detail)}</span>` : "",
       `<span class="arrow"></span></li>`,
@@ -163,7 +166,7 @@ function sequence(content: Sequence): string {
     return [row, note];
   });
   const lifelines = content.participants.map((p) => `<span class="lifeline" style="left:${center(p.id)}px"></span>`).join("");
-  return `<div class="sequence" style="width:${content.participants.length * LANE}px">${lifelines}<div class="heads" style="grid-template-columns:repeat(${content.participants.length}, ${LANE}px)">${heads}</div><ol class="steps">${rows.join("")}</ol></div>`;
+  return `<div class="sequence" style="width:${whole}px">${lifelines}<div class="heads" style="grid-template-columns:repeat(${content.participants.length}, ${LANE}px)">${heads}</div><ol class="steps">${rows.join("")}</ol></div>`;
 }
 
 const firstSentence = (text: string) => text.split(/(?<=[.。])\s+|(?<=。)/)[0];
