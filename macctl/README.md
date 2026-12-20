@@ -1,0 +1,79 @@
+# macctl
+
+A small local macOS driver for scripts. It targets one already running app by bundle ID and optionally PID. Use a trusted terminal with Accessibility access in an interactive login session. No server, screenshot, OCR or model is required.
+
+From the toolkits root, build with `nix build "path:$PWD#macctl" -o result-macctl`. Inspect a running TextEdit instance with an open document.
+
+```sh
+result-macctl/bin/macctl com.apple.TextEdit status
+result-macctl/bin/macctl com.apple.TextEdit tree
+```
+
+Use the same process for a sequence. The example brings TextEdit forward, binds to its current main window and inspects it.
+
+```sh
+result-macctl/bin/macctl com.apple.TextEdit <<'EOF_JSON'
+{"op":"activate"}
+{"op":"pin"}
+{"op":"tree"}
+EOF_JSON
+```
+
+## Protocol
+
+`macctl BUNDLE [--pid N] [status|tree|activate]`. Without a verb, write one JSON object per line to stdin. Read one `{"ok":true,"result":{...}}` per request. The first error returns `{"ok":false,"error":"code"}` and exits 1. EOF closes the session. Do not feed untrusted input directly to this program.
+
+| op | Arguments | Behavior |
+|---|---|---|
+| status | | PID, frontmost and Accessibility flags, main, focused and all window frames |
+| activate | | Explicitly bring the target forward |
+| pin | | Require the same main window, focus and frame on subsequent input |
+| tree | | Main window AX roles, identifiers, titles and frames in depth-first order, up to 2,000 nodes and depth 64 |
+| press, focus | `"match":{"role":"AXButton","title":"Save"}` | Exact unique AX match on role, identifier or title, combined with AND |
+| key | `"key":"cmd+shift+s"` | Physical US keys, cmd/ctrl/opt/shift, arrows, enter, tab, escape, space, delete |
+| click, drag | `"at":[40,80]`, also `"to":[50,120]` for drag | Points from top left of main window, including title bar |
+| paste | `"text":"hello"` or `"files":["/absolute/path"]` | Temporarily put text or file URLs on the pasteboard and press Cmd+V |
+| copy | | Cmd+C, returning copied flag, item count, text and file paths |
+
+Actions require the target in front. Supply `"requireWindow":{"x":0,"y":20,"width":400,"height":300}` with an input operation to require that exact window frame to exist, for example before pressing Return inside a search panel. Read the actual frame from status. The guard checks presence, not the meaning of a panel.
+
+## Boundaries
+
+Prefer a unique AX match. Custom controls may expose very little. Keyboard events target the PID. Pointer events and the pasteboard are shared with the desktop. Avoid concurrent input, overlays and clipboard managers during a sequence. Clipboard operations snapshot all readable representations up to 64 MiB and attempt restoration if the change count still matches. A concurrent copy during Cmd+C cannot reliably be distinguished from the requested copy. Window checks and input delivery are separate operations. A successful event cannot guarantee the app accepted it. Validate results in the caller. Treat tree titles and copied data as private.
+
+Run `macctl/Tests/smoke.sh result-macctl/bin/macctl` on a Mac with Xcode. This interactive test opens a temporary AppKit window, checks control selection, paste/copy, clipboard text restoration and error handling, then closes the fixture.
+
+## Background windows
+
+Use `peek list` to get a window's numeric ID and bundle ID. The window may be covered. Keep it on the current Space, with a different app in front. This mode needs both Accessibility and Screen Recording permission to match the CG window to exactly one AX window by owner, title and frame.
+
+```sh
+macctl com.apple.iWork.Numbers --background "$WINDOW_ID" <<'JSON'
+{"op":"status"}
+{"op":"select","cell":"B5"}
+{"op":"scroll","fraction":0.5}
+JSON
+```
+
+The background session accepts only `status`, `tree`, `press`, `compose`, `clear`, `select` and `scroll`. Use the normal exact `match` for `press`. Select and vertical scroll require a single table on the active Numbers sheet. Use A through Z and one-based row numbers including headers. Scroll to a visible row before selecting. Selection and scroll results are read back. A press reports AX acceptance only. Check the resulting state before repeating an action.
+
+Action replies include `sent` and `confirmed` in Unix seconds and sampled pointer displacement in points. Selection and press include the center as `xRatio` and `yRatio` measured from the top left of the window. The driver never activates the app or sends pointer or keyboard events in this mode. Apps can still activate themselves. Changes to the foreground focus or target window detected at action boundaries stop the session. Already applied actions remain in effect.
+
+Run `bash macctl/Tests/smoke.sh result-macctl/bin/macctl --background` to exercise the background fixture without clipboard or keyboard input.
+
+### Editors and navigation
+
+Append `--allow-focus-change` after `--background WINDOW_ID` to work in other apps during a run. This mode skips inspection of the foreground app's focused control. Both modes still stop if the target app comes to the front at a check, disappears or changes its window geometry. A newly opened window may activate its app. Prepare the window before recording.
+
+```jsonl
+{"op":"compose","match":{"role":"AXTextArea","title":"随心输入"},"text":"请保留评论原文。","ready":{"role":"AXButton","title":"发送"}}
+{"op":"clear","match":{"role":"AXTextArea","title":"随心输入"},"text":"请保留评论原文。","ready":{"role":"AXButton","title":"发送"}}
+```
+
+Compose requires an empty text area or text field and a missing or disabled readiness button. Clear requires the exact existing draft and an enabled button. Both verify the resulting field value and button state. Neither submits. Check for a partially applied edit after an error. Use a dedicated, empty composer without file chips or formatted content that AX may omit.
+
+When titles repeat, set `within` to the unique ancestor to search. If a press is expected to rename the window, set `expectTitle` to the exact new title. The owner, ID, frame and AX window must still match. A failed check does not undo a press.
+
+```jsonl
+{"op":"press","within":{"role":"AXList","title":"Project chats"},"match":{"role":"AXButton","title":"Review"},"expectTitle":"Review"}
+```

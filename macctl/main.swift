@@ -1,0 +1,414 @@
+import AppKit
+import ApplicationServices
+
+typealias Object = [String: Any]
+
+struct Failure: Error {
+  let code: String
+  init(_ code: String) { self.code = code }
+}
+
+func emit(_ object: Object) {
+  let data =
+    (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]))
+    ?? Data(#"{"error":"encoding"}"#.utf8)
+  FileHandle.standardOutput.write(data + Data([10]))
+}
+
+func require(_ condition: Bool, _ reason: String) throws {
+  if !condition { throw Failure(reason) }
+}
+
+func attr(_ el: AXUIElement, _ name: String) -> CFTypeRef? {
+  var val: CFTypeRef?
+  guard AXUIElementCopyAttributeValue(el, name as CFString, &val) == .success else { return nil }
+  return val
+}
+
+// AX returns opaque CF references. Only bridge after checking the concrete CF type ID.
+func axElement(_ value: CFTypeRef?) -> AXUIElement? {
+  guard let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+  return unsafeDowncast(value, to: AXUIElement.self)
+}
+
+private func axValue(_ value: CFTypeRef?) -> AXValue? {
+  guard let value, CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
+  return unsafeDowncast(value, to: AXValue.self)
+}
+
+func element(_ el: AXUIElement, _ name: String) -> AXUIElement? {
+  axElement(attr(el, name))
+}
+
+func bounds(_ window: AXUIElement) throws -> CGRect {
+  var origin = CGPoint.zero
+  var size = CGSize.zero
+  guard let p = axValue(attr(window, kAXPositionAttribute)),
+    let s = axValue(attr(window, kAXSizeAttribute)),
+    AXValueGetValue(p, .cgPoint, &origin),
+    AXValueGetValue(s, .cgSize, &size),
+    size.width > 0, size.height > 0
+  else { throw Failure("no_frame") }
+  return CGRect(origin: origin, size: size)
+}
+
+func frameInfo(_ window: AXUIElement?) -> Object {
+  guard let window, let b = try? bounds(window) else { return [:] }
+  return ["x": b.minX, "y": b.minY, "width": b.width, "height": b.height]
+}
+
+func describe(_ el: AXUIElement) -> Object {
+  var result = frameInfo(el)
+  for (field, key) in [
+    ("role", kAXRoleAttribute), ("title", kAXTitleAttribute),
+    ("identifier", kAXIdentifierAttribute),
+  ] {
+    if let value = attr(el, key) as? String { result[field] = value }
+  }
+  return result
+}
+
+func tree(_ root: AXUIElement) throws -> [(AXUIElement, Object)] {
+  var items: [(AXUIElement, Object)] = []
+  func visit(_ node: AXUIElement, depth: Int) throws {
+    try require(items.count < 2000 && depth <= 64, "tree_limit")
+    var value = describe(node)
+    value["depth"] = depth
+    items.append((node, value))
+    for child in attr(node, kAXChildrenAttribute) as? [AXUIElement] ?? [] {
+      try visit(child, depth: depth + 1)
+    }
+  }
+  try visit(root, depth: 0)
+  return items
+}
+
+struct Selector {
+  let fields: [String: String]
+  init(_ raw: Any?) throws {
+    guard let fields = raw as? [String: String], !fields.isEmpty,
+      fields.keys.allSatisfy({ ["role", "title", "identifier"].contains($0) })
+    else { throw Failure("bad_match") }
+    self.fields = fields
+  }
+
+  func resolve(_ root: AXUIElement, optional: Bool = false) throws -> AXUIElement? {
+    let matches = try tree(root).filter { entry in
+      fields.allSatisfy { entry.1[$0.key] as? String == $0.value }
+    }
+    if optional && matches.isEmpty { return nil }
+    guard matches.count == 1, let el = matches.first?.0 else { throw Failure("match_not_unique") }
+    return el
+  }
+
+  func unique(_ root: AXUIElement) throws -> AXUIElement {
+    guard let node = try resolve(root) else { throw Failure("match_not_unique") }
+    return node
+  }
+}
+
+func match(_ win: AXUIElement, _ req: Object) throws -> AXUIElement {
+  let scope = try req["within"].map { try Selector($0).unique(win) } ?? win
+  return try Selector(req["match"]).unique(scope)
+}
+
+func shortcut(_ spec: String) throws -> (CGKeyCode, CGEventFlags) {
+  let codes: [String: CGKeyCode] = [
+    "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9, "b": 11,
+    "q": 12, "w": 13, "e": 14, "r": 15, "y": 16, "t": 17, "1": 18, "2": 19, "3": 20, "4": 21,
+    "6": 22, "5": 23, "9": 25, "7": 26, "8": 28, "0": 29, "o": 31, "u": 32, "i": 34, "p": 35,
+    "enter": 36, "l": 37, "j": 38, "k": 40, "n": 45, "m": 46, "tab": 48, "space": 49, "delete": 51,
+    "escape": 53, "left": 123, "right": 124, "down": 125, "up": 126,
+  ]
+  let parts = spec.lowercased().components(separatedBy: "+")
+  guard let last = parts.last, let code = codes[last] else { throw Failure("bad_key") }
+  var flags: CGEventFlags = []
+  for mod in parts.dropLast() {
+    switch mod {
+    case "cmd": flags.insert(.maskCommand)
+    case "ctrl": flags.insert(.maskControl)
+    case "shift": flags.insert(.maskShift)
+    case "opt": flags.insert(.maskAlternate)
+    default: throw Failure("bad_modifier")
+    }
+  }
+  return (code, flags)
+}
+
+// Save every representation of every item. Never put old data over a newer copy.
+@MainActor func clipboard(_ body: (NSPasteboard, inout Int) throws -> Object) throws -> Object {
+  let board = NSPasteboard.general
+  let initial = board.changeCount
+  var saved: [NSPasteboardItem] = []
+  var total = 0
+  for item in board.pasteboardItems ?? [] {
+    let clone = NSPasteboardItem()
+    for type in item.types {
+      guard let data = item.data(forType: type) else { throw Failure("unreadable_clipboard") }
+      total += data.count
+      try require(total <= 64 * 1024 * 1024, "clipboard_too_large")
+      try require(clone.setData(data, forType: type), "clipboard_snapshot")
+    }
+    saved.append(clone)
+  }
+  try require(board.changeCount == initial, "clipboard_changed")
+  var owned = board.clearContents()
+  defer {
+    if board.changeCount == owned {
+      board.clearContents()
+      if !saved.isEmpty && !board.writeObjects(saved) {
+        FileHandle.standardError.write(Data("macctl: clipboard restore failed\n".utf8))
+      }
+    }
+  }
+  return try body(board, &owned)
+}
+
+@MainActor final class Target {
+  let app: NSRunningApplication
+  let root: AXUIElement
+  var pinned: AXUIElement?
+  var pinnedBounds: CGRect?
+
+  init(_ bundle: String, pid: Int32?) throws {
+    let apps = NSRunningApplication.runningApplications(withBundleIdentifier: bundle)
+      .filter { pid == nil || $0.processIdentifier == pid }
+    guard let first = apps.first else { throw Failure("not_running") }
+    try require(apps.count == 1, "ambiguous_app")
+    app = first
+    root = AXUIElementCreateApplication(first.processIdentifier)
+    AXUIElementSetMessagingTimeout(root, 1.5)
+  }
+
+  var front: Bool {
+    // NSWorkspace refreshes the active application on the main run loop.
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.003))
+    return !app.isTerminated
+      && NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier
+  }
+
+  var windows: [AXUIElement] { attr(root, kAXWindowsAttribute) as? [AXUIElement] ?? [] }
+  var main: AXUIElement? { element(root, kAXMainWindowAttribute) }
+  var focused: AXUIElement? { element(root, kAXFocusedWindowAttribute) }
+
+  var requiredWindow: Object?
+
+  func check() throws {
+    try require(front, "focus_lost")
+    if let expected = requiredWindow {
+      try require(
+        windows.contains { NSDictionary(dictionary: frameInfo($0)).isEqual(to: expected) },
+        "missing_window")
+    }
+    if let pinned {
+      guard let current = main, CFEqual(pinned, current),
+        try bounds(current) == pinnedBounds
+      else { throw Failure("window_changed") }
+      guard let focused, CFEqual(current, focused) else { throw Failure("other_window") }
+    }
+  }
+
+  func key(_ spec: String) throws {
+    let (code, flags) = try shortcut(spec)
+    try check()
+    guard let down = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true),
+      let up = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: false)
+    else { throw Failure("key_event") }
+    down.flags = flags
+    up.flags = flags
+    down.postToPid(app.processIdentifier)
+    usleep(25000)
+    up.postToPid(app.processIdentifier)
+    usleep(60000)
+  }
+
+  func pointer(_ req: Object, drag: Bool) throws {
+    guard let win = main else { throw Failure("no_window") }
+    let b = try bounds(win)
+    func point(_ name: String) throws -> CGPoint {
+      guard let coords = req[name] as? [Double], coords.count == 2,
+        coords[0] >= 0, coords[0] < b.width, coords[1] >= 0, coords[1] < b.height
+      else { throw Failure("bad_point") }
+      return CGPoint(x: b.minX + coords[0], y: b.minY + coords[1])
+    }
+    let start = try point("at")
+    let end = drag ? try point("to") : start
+    func event(_ kind: CGEventType, _ pt: CGPoint) throws {
+      guard
+        let mouse = CGEvent(
+          mouseEventSource: nil, mouseType: kind, mouseCursorPosition: pt,
+          mouseButton: .left)
+      else { throw Failure("mouse_event") }
+      mouse.post(tap: .cghidEventTap)
+    }
+    try check()
+    try event(.mouseMoved, start)
+    usleep(45000)
+    try check()
+    guard let current = main, CFEqual(current, win), try bounds(current) == b
+    else { throw Failure("window_changed") }
+    try event(.leftMouseDown, start)
+    var last = start
+    defer {
+      try? event(.leftMouseUp, last)
+      usleep(80000)
+    }
+    usleep(25000)
+    if drag {
+      for i in 1...20 {
+        try check()
+        let t = CGFloat(i) / 20
+        last = CGPoint(x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t)
+        try event(.leftMouseDragged, last)
+        usleep(18000)
+      }
+    }
+  }
+
+  func run(_ req: Object) throws -> Object {
+    guard let op = req["op"] as? String else { throw Failure("bad_request") }
+    if req["requireWindow"] != nil {
+      guard let frame = req["requireWindow"] as? Object, frame.count == 4
+      else { throw Failure("bad_frame") }
+      requiredWindow = frame
+    }
+    defer { requiredWindow = nil }
+    if op != "status" { try require(AXIsProcessTrusted(), "accessibility_required") }
+    if op == "activate" {
+      if app.isHidden { app.unhide() }
+      if !front { _ = app.activate(options: [.activateAllWindows]) }
+      for _ in 0..<25 where !front { usleep(40000) }
+      try check()
+    }
+    if op == "status" || op == "activate" {
+      return [
+        "pid": app.processIdentifier, "front": front, "main": frameInfo(main),
+        "windows": windows.map { frameInfo($0) },
+        "focused": frameInfo(focused), "trusted": AXIsProcessTrusted(),
+      ]
+    }
+    if op == "tree" {
+      guard let win = main else { throw Failure("no_window") }
+      return ["nodes": try tree(win).map { $0.1 }]
+    }
+    try check()
+    switch op {
+    case "pin":
+      guard let win = main else { throw Failure("no_window") }
+      pinned = win
+      pinnedBounds = try bounds(win)
+      try check()
+      return frameInfo(win)
+    case "press", "focus":
+      guard let win = main else { throw Failure("no_window") }
+      let el = try match(win, req)
+      try check()
+      let err =
+        op == "press"
+        ? AXUIElementPerformAction(el, kAXPressAction as CFString)
+        : AXUIElementSetAttributeValue(el, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+      try require(err == .success, "ax_action_failed")
+    case "key": try key(req["key"] as? String ?? "")
+    case "click", "drag": try pointer(req, drag: op == "drag")
+    case "copy":
+      return try clipboard { board, owned in
+        try key("cmd+c")
+        for _ in 0..<20 where board.changeCount == owned { usleep(20000) }
+        let afterCopy = board.changeCount
+        let changed = afterCopy != owned
+        owned = afterCopy
+        try check()
+        try require(board.changeCount == afterCopy, "clipboard_changed")
+        let files =
+          (board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
+          as? [URL] ?? []).map(\.path)
+        return [
+          "copied": changed, "files": files, "text": board.string(forType: .string) ?? "",
+          "items": board.pasteboardItems?.count ?? 0,
+        ]
+      }
+    case "paste":
+      let items: [NSPasteboardWriting]
+      if let text = req["text"] as? String, !text.isEmpty, req["files"] == nil {
+        items = [text as NSString]
+      } else if let paths = req["files"] as? [String], !paths.isEmpty, req["text"] == nil {
+        items = try paths.map {
+          try require(
+            $0.hasPrefix("/") && FileManager.default.isReadableFile(atPath: $0), "bad_file")
+          return NSURL(fileURLWithPath: $0)
+        }
+      } else {
+        throw Failure("bad_payload")
+      }
+      return try clipboard { board, owned in
+        let ok = board.writeObjects(items)
+        owned = board.changeCount
+        try require(ok, "clipboard_write")
+        try key("cmd+v")
+        requiredWindow = nil  // A paste may resize a search panel.
+        usleep(600000)
+        try require(board.changeCount == owned, "clipboard_changed")
+        try check()
+        return [:]
+      }
+    default: throw Failure("unknown_op")
+    }
+    return [:]
+  }
+}
+
+@MainActor func run() throws {
+  var args = Array(CommandLine.arguments.dropFirst())
+  if args.isEmpty || args == ["--help"] {
+    print(
+      """
+      macctl BUNDLE [--pid N] [status|tree|activate]
+      macctl BUNDLE [--pid N] --background WINDOW_ID [--allow-focus-change] [status|tree]
+      Background ops: status, tree, press (match, optional within), compose/clear (match, text, ready),
+                            Numbers select (cell), scroll (fraction).
+      Without a verb: one JSON object per line on stdin. Stops at the first error.
+      Ops: status, tree, activate, pin, press/focus (match), key (key), click (at),
+           drag (at,to), paste (text or files), copy. Default mode requires the frontmost app for input.
+      """)
+    return
+  }
+  let bundle = args.removeFirst()
+  var pid: Int32?
+  if args.first == "--pid" {
+    guard args.count >= 2, let id = Int32(args[1]), id > 0 else { throw Failure("bad_pid") }
+    pid = id
+    args.removeFirst(2)
+  }
+  let target = try Target(bundle, pid: pid)
+  let background: Background?
+  if args.first == "--background" {
+    guard args.count >= 2, let id = UInt32(args[1]), id > 0 else { throw Failure("bad_window") }
+    args.removeFirst(2)
+    let flexible = args.first == "--allow-focus-change"
+    if flexible { args.removeFirst() }
+    background = try Background(target, id: id, allowFocusChange: flexible)
+  } else {
+    background = nil
+  }
+  func perform(_ req: Object) throws -> Object {
+    if let background { return try background.run(req) }
+    return try target.run(req)
+  }
+  if !args.isEmpty {
+    try require(args.count == 1 && ["status", "tree", "activate"].contains(args[0]), "usage")
+    emit(["ok": true, "result": try perform(["op": args[0]])])
+    return
+  }
+  while let line = readLine() {
+    try autoreleasepool {
+      guard let req = try JSONSerialization.jsonObject(with: Data(line.utf8)) as? Object
+      else { throw Failure("bad_request") }
+      emit(["ok": true, "result": try perform(req)])
+    }
+  }
+}
+
+do { try run() } catch {
+  emit(["ok": false, "error": (error as? Failure)?.code ?? "invalid_json"])
+  exit(1)
+}
