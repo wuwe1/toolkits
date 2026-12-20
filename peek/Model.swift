@@ -13,6 +13,7 @@ struct Placement: Codable, Equatable, Sendable {
 
 enum Command: Equatable, Sendable {
   case list
+  case record(UInt32, Double?, String)
   case window(String)
   case video(String)
   case file(String)
@@ -65,6 +66,18 @@ func parse(_ all: [String]) -> Result<(Command, Placement), ParseError> {
   let command: Command? =
     switch (args.first ?? "", args.count) {
     case ("list", 1): .list
+    case ("record", 4):
+      if let id = UInt32(args[1]), id > 0, args[3].hasSuffix(".mov"), placement == Placement() {
+        if args[2] == "-" {
+          .record(id, nil, args[3])
+        } else if let seconds = Double(args[2]), seconds > 0, seconds <= 86400 {
+          .record(id, seconds, args[3])
+        } else {
+          nil
+        }
+      } else {
+        nil
+      }
     case ("window", 2): .window(args[1])
     case ("video", 2): .video(args[1])
     case ("file", 2): .file(args[1])

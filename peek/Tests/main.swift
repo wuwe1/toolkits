@@ -13,6 +13,11 @@ var failures = 0
 // The command line
 func parsed(_ s: String) -> Result<(Command, Placement), ParseError> { parse(s.split(separator: " ").map(String.init)) }
 func command(_ s: String) -> Command? { if case .success(let (c, _)) = parsed(s) { c } else { nil } }
+expect(command("record 7 0.5 take.mov"), .record(7, 0.5, "take.mov"), "record for a duration")
+expect(command("record 7 - take.mov"), .record(7, nil, "take.mov"), "record until stdin closes")
+for invalid in ["0 1 a.mov", "1 nan a.mov", "1 0 a.mov", "1 - a.txt", "Finder 1 a.mov", "1 1 a.mov --size 80"] {
+  expect(command("record " + invalid), nil, "invalid recording arguments")
+}
 expect(command("list"), .list, "list")
 expect(command("window Finder"), .window("Finder"), "a window by name")
 expect(command("order c2 c1"), .order(["c2", "c1"]), "order takes several ids")

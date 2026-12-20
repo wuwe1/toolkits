@@ -7,7 +7,7 @@ Small tools, each in its own directory. One flake builds them all:
 
 - [gh-attachment](gh-attachment): upload images or videos as GitHub user attachments and print their URLs, with gh's token
 - [ghostty-theme-picker](ghostty-theme-picker): pick Ghostty's light and dark theme, and see it at once (macOS)
-- [peek](peek): keep windows, videos, files, herdr panes or the camera in a small stack above everything (macOS)
+- [peek](peek): record a single window or keep windows, videos, files, herdr panes or the camera in a floating stack (macOS)
 - [quicklook](quicklook): Finder's Quick Look panel from the terminal (macOS)
 - [sessions](sessions): Claude Code sessions across projects and terminals: resume, save and restore into herdr, render as an image
 - [skydive-reader](skydive-reader): read Chinese passages aloud in order with a local Qwen3 voice and revisit finished cards (Apple silicon)

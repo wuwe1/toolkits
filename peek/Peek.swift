@@ -101,7 +101,8 @@ func answer(_ reply: Reply?, _ show: (Reply) -> Void) -> Int32 {
 
 let screenRecording = "give the terminal app Screen Recording in System Settings > Privacy & Security"
 let usage = """
-  usage: peek list | window <id|app|title> | video <file|url> | file <path> | pane <herdr-pane>
+  usage: peek list | record <window-id> <seconds|-> <new.mov>
+              | window <id|app|title> | video <file|url> | file <path> | pane <herdr-pane>
               | front <id> | order <id>... | fan [off] | camera [name|id] | close [id]
          window, video, file, pane and camera take --at top-left|top|top-right|bottom-left|bottom|bottom-right|X,Y and --size N
   """
@@ -126,6 +127,9 @@ func run(_ command: Command, _ placement: Placement) async -> Int32 {
     }
     output(out)
     return 0
+  case .record(let id, let seconds, let file):
+    guard #available(macOS 15, *) else { return fail("record requires macOS 15 or newer") }
+    return await recordWindow(id, seconds: seconds, file: file)
   case .window(let query):
     guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
       return fail("cannot see windows; \(screenRecording)")

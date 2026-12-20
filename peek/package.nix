@@ -2,6 +2,7 @@
   stdenv,
   lib,
   swift,
+  apple-sdk_15,
 }:
 stdenv.mkDerivation {
   name = "peek";
@@ -13,6 +14,7 @@ stdenv.mkDerivation {
       ./Info.plist
     ];
   };
+  buildInputs = [ apple-sdk_15 ];
   nativeBuildInputs = [ swift ];
   # Swift 6 checks concurrency; AppKit comes in as preconcurrency, so its findings are warnings,
   # made errors here. -target: the oldest macOS nixpkgs builds for; swiftc would otherwise target

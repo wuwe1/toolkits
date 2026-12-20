@@ -8,6 +8,7 @@ screen recordings and talks.
 
 ```sh
 peek list                       # the stack, the camera, and the windows and cameras that can be shown (JSON)
+peek record <id> <seconds|-> <new.mov>  # record just this window on macOS 15+
 peek window <query>             # mirror a window on top of the stack: its id, bundle id, app name, or part of a title
 peek video <file|url>           # play a video on top of the stack
 peek file <path>                # a file as Quick Look shows it (image, PDF, Markdown, ...), shown again when it changes
@@ -50,3 +51,9 @@ macOS 14 or later.
 ```sh
 nix profile install github:wuwe1/toolkits#peek
 ```
+
+## Record a window
+
+Use a numeric ID from `peek list`. Run `peek record "$WINDOW_ID" 10 take.mov` to capture ten seconds. The window can be covered. Keep it open and on screen. Screen Recording permission is required. This command runs in its own process without opening a preview card or operating the app. The H.264 movie excludes audio, the pointer and other windows.
+
+For scripts run `peek record "$WINDOW_ID" - take.mov` with stdin piped. Wait for a JSON line containing `started` (Unix seconds from the recording callback), `pid` and `window` before starting work. Send a newline or close stdin to stop. Wait for exit code zero and a final JSON line containing `file`. The destination must be new. The recorder finalizes a temporary movie before moving it into place.
