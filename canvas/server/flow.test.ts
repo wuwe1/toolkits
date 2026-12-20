@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { arrowhead, CAPTION, labelWidth, layoutFlow, lineSide, type Point, roundedPath } from "./flow.ts";
+import { arrowhead, CAPTION, GROUP, labelWidth, layoutFlow, lineSide, type Point, roundedPath } from "./flow.ts";
 import type { Flow } from "./ir.ts";
 
 const image = { kind: "image" as const, src: "a.png", width: 402, height: 874 };
@@ -134,4 +134,30 @@ test("the tab screens keep tab order down the first column, even where fewer cro
   const at = Object.fromEntries(laid.nodes.map((n) => [n.id, n]));
   assert.deepEqual([at.chat.x, at.terminal.x, at.artifacts.x], [0, 0, 0]);
   assert.ok(at.chat.y < at.terminal.y && at.terminal.y < at.artifacts.y);
+});
+
+test("a group's variants sit side by side in its frame, and arrows to any of them meet the frame once per label", async () => {
+  const laid = await layoutFlow({
+    kind: "flow",
+    groups: [{ id: "history", title: "历史" }],
+    nodes: [node("chat"), { ...node("history-1"), group: "history" }, { ...node("history-2"), group: "history" }, node("settings")],
+    edges: [
+      { from: "chat", to: "history-1", label: "历史" },
+      { from: "chat", to: "history-2", label: "历史" },
+      { from: "history-1", to: "history-2", label: "新对话" },
+      { from: "history-2", to: "settings", label: "设置" },
+    ],
+    tabs: [{ label: "对话", to: "chat" }],
+  });
+  assert.deepEqual(laid.edges.map((e) => [e.from, e.to, e.label?.text]), [["chat", "history", "历史"], ["history", "settings", "设置"]]);
+  const frame = laid.groups.find((g) => g.id === "history")!;
+  const at = Object.fromEntries(laid.nodes.map((n) => [n.id, n]));
+  assert.equal(at["history-1"].y, at["history-2"].y, "side by side");
+  assert.equal(at["history-2"].x - at["history-1"].x, image.width + GROUP.gap);
+  for (const id of ["history-1", "history-2"]) {
+    const n = at[id];
+    assert.ok(n.x >= frame.x + GROUP.padding && n.x + image.width <= frame.x + frame.width - GROUP.padding, `${id} inside the frame`);
+    assert.ok(n.y - CAPTION >= frame.y && n.y + image.height <= frame.y + frame.height, `${id} and its caption inside the frame`);
+  }
+  assert.ok(at.chat.x + image.width < frame.x && frame.x + frame.width < at.settings.x, "the frame takes its place in the flow like a screen");
 });

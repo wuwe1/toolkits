@@ -81,9 +81,16 @@ export type StoryFrame = StoryStep & { title: string; image: Image };
  * may be joined by several arrows. The canvas lays it out; the order of `nodes` is the order it
  * reads, left to right, so an arrow to an earlier node is drawn as one going back.
  */
-export type Flow = { kind: "flow"; nodes: FlowNode[]; edges: FlowEdge[]; tabs?: FlowTab[] };
+export type Flow = { kind: "flow"; nodes: FlowNode[]; edges: FlowEdge[]; tabs?: FlowTab[]; groups?: FlowGroup[] };
 
-export type FlowNode = { id: string; title: string; image: Image };
+/** A screen; `group` puts it beside the other variants of its page. */
+export type FlowNode = { id: string; title: string; image: Image; group?: string };
+
+/**
+ * One page drawn in several variants (empty, with something in it), side by side in one frame.
+ * Arrows and tabs may name the group or one of its screens; either way they meet the frame.
+ */
+export type FlowGroup = { id: string; title: string };
 
 export type FlowEdge = { from: string; to: string; label?: string };
 
@@ -305,19 +312,34 @@ function block(value: Json, path: string): Block {
     }
     case "flow": {
       const ids = new Set<string>();
+      const groups = optional(o.groups, (v) =>
+        array(v, `${path}.groups`).map((g, i): FlowGroup => {
+          const p = `${path}.groups[${i}]`;
+          const group = object(g, p);
+          const id = string(group.id, `${p}.id`);
+          if (ids.has(id)) fail(`${p}.id`, `"${id}" names two groups; give each page its own id`);
+          ids.add(id);
+          return { id, title: string(group.title, `${p}.title`) };
+        }),
+      );
+      const groupIDs = new Set(ids);
       const nodes = array(o.nodes, `${path}.nodes`).map((n, i): FlowNode => {
         const p = `${path}.nodes[${i}]`;
         const node = object(n, p);
         const id = string(node.id, `${p}.id`);
-        if (ids.has(id)) fail(`${p}.id`, `"${id}" names two nodes; give each screen its own id`);
+        if (ids.has(id)) fail(`${p}.id`, `"${id}" names two nodes or a node and a group; give each screen its own id`);
         ids.add(id);
         const picture = object(node.image, `${p}.image`);
         if (picture.kind !== "image") fail(`${p}.image.kind`, 'expected "image"');
-        return { id, title: string(node.title, `${p}.title`), image: image(picture, `${p}.image`) };
+        const group = optional(node.group, (v) => {
+          const g = string(v, `${p}.group`);
+          return groupIDs.has(g) ? g : fail(`${p}.group`, `"${g}" is not one of this flow's groups; add it to "groups" or leave "group" out`);
+        });
+        return { id, title: string(node.title, `${p}.title`), image: image(picture, `${p}.image`), ...defined({ group }) };
       });
       const end = (v: Json, q: string) => {
         const id = string(v, q);
-        return ids.has(id) ? id : fail(q, `"${id}" is not one of this flow's nodes; use one of ${[...ids].map((x) => `"${x}"`).join(", ")} or add a node with that id`);
+        return ids.has(id) ? id : fail(q, `"${id}" is not one of this flow's nodes or groups; use one of ${[...ids].map((x) => `"${x}"`).join(", ")} or add a node with that id`);
       };
       const edges = array(o.edges, `${path}.edges`).map((e, i): FlowEdge => {
         const p = `${path}.edges[${i}]`;
@@ -334,7 +356,10 @@ function block(value: Json, path: string): Block {
           return { label: string(tab.label, `${p}.label`), to: end(tab.to, `${p}.to`) };
         }),
       );
-      return { kind: "flow", nodes, edges, ...(tabs ? { tabs } : {}) };
+      for (const group of groups ?? []) {
+        if (!nodes.some((n) => n.group === group.id)) fail(`${path}.groups`, `"${group.id}" holds no screen; give one of its screens "group": "${group.id}" or drop the group`);
+      }
+      return { kind: "flow", nodes, edges, ...(tabs ? { tabs } : {}), ...(groups ? { groups } : {}) };
     }
     default:
       return fail(`${path}.kind`, 'expected "declaration", "table", "list", "image", "diagram", "sequence", "storyboard" or "flow"');

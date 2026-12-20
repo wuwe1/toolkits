@@ -1,6 +1,6 @@
 import elkjs from "elkjs/lib/elk.bundled.js";
 import type { ElkExtendedEdge, ElkNode } from "elkjs/lib/elk-api.js";
-import type { Flow } from "./ir.ts";
+import type { Flow, FlowNode } from "./ir.ts";
 import type { FlowLabel } from "./view.ts";
 
 /**
@@ -22,13 +22,48 @@ export function labelWidth(text: string): number {
 
 export type Point = { x: number; y: number };
 
-/** A flow placed: every screen's top-left corner, and every arrow's path, head and label box. */
+/**
+ * A flow placed: every screen's top-left corner, every group's frame, and every arrow's path,
+ * head and label box. An arrow runs between frames: `from` and `to` name a group, or a screen in
+ * none.
+ */
 export type FlowLayout = {
   width: number;
   height: number;
   nodes: { id: string; x: number; y: number }[];
+  groups: { id: string; x: number; y: number; width: number; height: number }[];
   edges: { from: string; to: string; points: Point[]; label?: FlowLabel }[];
 };
+
+/** Inside a group's frame: room around its screens and between them. Each screen's caption sits above it, in the frame. */
+export const GROUP = { padding: 32, gap: 64 };
+
+/** What an arrow or a tab that names `id` meets: the frame of the screen's group, or the screen. */
+export function frameOf(flow: Flow): (id: string) => string {
+  const group = new Map(flow.nodes.map((n) => [n.id, n.group ?? n.id]));
+  return (id) => group.get(id) ?? id;
+}
+
+/** Each frame the layout places, in the order its first screen is given, with its screens' offsets inside it. */
+function frames(flow: Flow) {
+  const titles = new Map((flow.groups ?? []).map((g) => [g.id, g.title]));
+  const members = new Map<string, FlowNode[]>();
+  for (const node of flow.nodes) {
+    const id = node.group ?? node.id;
+    members.set(id, [...(members.get(id) ?? []), node]);
+  }
+  return [...members].map(([id, nodes]) => {
+    if (!titles.has(id)) return { id, title: nodes[0].title, group: false, width: nodes[0].image.width, height: nodes[0].image.height, at: [{ id, x: 0, y: 0 }] };
+    let x = GROUP.padding;
+    const at = nodes.map((n) => {
+      const placed = { id: n.id, x, y: GROUP.padding + CAPTION };
+      x += n.image.width + GROUP.gap;
+      return placed;
+    });
+    const height = GROUP.padding * 2 + CAPTION + Math.max(...nodes.map((n) => n.image.height));
+    return { id, title: titles.get(id)!, group: true, width: x - GROUP.gap + GROUP.padding, height, at };
+  });
+}
 
 /** Which side of a label's box its line runs along: the horizontal run under or over its middle. */
 export function lineSide(points: Point[], box: { x: number; y: number; width: number; height: number }): FlowLabel["line"] {
@@ -53,11 +88,24 @@ const elk = new elkjs.default();
  * first, in tab order: every screen leads to them, so they are where the map starts.
  */
 export async function layoutFlow(flow: Flow): Promise<FlowLayout> {
-  const roots = (flow.tabs ?? []).map((t) => t.to);
-  const nodes = [...flow.nodes].sort((a, b) => rank(roots, a.id) - rank(roots, b.id));
+  const frame = frameOf(flow);
+  const roots = [...new Set((flow.tabs ?? []).map((t) => frame(t.to)))];
+  const placed = frames(flow);
+  const grouped = new Set(placed.filter((f) => f.group).map((f) => f.id));
+  // Arrows between variants of two pages are arrows between the pages: one per label. One from a
+  // page to itself (a variant to another) says nothing the frame does not.
+  const seen = new Set<string>();
+  const arrows = flow.edges.flatMap((edge) => {
+    const [from, to] = [frame(edge.from), frame(edge.to)];
+    const key = JSON.stringify([from, to, edge.label ?? null]);
+    if ((from === to && grouped.has(from)) || seen.has(key)) return [];
+    seen.add(key);
+    return [{ ...edge, from, to }];
+  });
+  const nodes = [...placed].sort((a, b) => rank(roots, a.id) - rank(roots, b.id));
   // ELK fails (a null dereference inside it) when an edge joins two nodes both held to the first
   // layer; a tab root joined to another by an edge of its own is left to the order alone.
-  const joined = (id: string) => flow.edges.some((e) => e.from !== e.to && (e.from === id || e.to === id) && roots.includes(e.from) && roots.includes(e.to));
+  const joined = (id: string) => arrows.some((e) => e.from !== e.to && (e.from === id || e.to === id) && roots.includes(e.from) && roots.includes(e.to));
   const pinned = new Set(roots.filter((id) => !joined(id)));
   // Down the first column in tab order. Crossing minimization reorders a layer even with the
   // model order forced; semi-interactive mode keeps the order of nodes given a position.
@@ -88,26 +136,28 @@ export async function layoutFlow(flow: Flow): Promise<FlowLayout> {
     },
     children: nodes.map((node) => ({
       id: node.id,
-      width: node.image.width,
-      height: node.image.height,
+      width: node.width,
+      height: node.height,
       // The caption is a label outside the box, so ELK keeps arrows from running over it.
-      labels: [{ text: node.title, width: Math.min(node.image.width, labelWidth(node.title)), height: CAPTION }],
+      labels: [{ text: node.title, width: Math.min(node.width, labelWidth(node.title)), height: CAPTION }],
       layoutOptions: { "elk.nodeLabels.placement": "OUTSIDE V_TOP H_LEFT", ...(pinned.has(node.id) ? { "elk.layered.layering.layerConstraint": "FIRST", ...position(node.id) } : {}) },
     })),
-    edges: flow.edges.map((edge, i): ElkExtendedEdge => ({
+    edges: arrows.map((edge, i): ElkExtendedEdge => ({
       id: `e${i}`,
       sources: [edge.from],
       targets: [edge.to],
       labels: edge.label ? [{ text: edge.label, width: labelWidth(edge.label), height: LABEL.height }] : [],
     })),
   };
-  const placed = await elk.layout(graph);
-  const edges = new Map((placed.edges ?? []).map((e) => [e.id, e]));
+  const laid = await elk.layout(graph);
+  const edges = new Map((laid.edges ?? []).map((e) => [e.id, e]));
+  const corner = new Map((laid.children ?? []).map((n) => [n.id, { x: n.x ?? 0, y: n.y ?? 0 }]));
   return {
-    width: placed.width ?? 0,
-    height: placed.height ?? 0,
-    nodes: (placed.children ?? []).map((n) => ({ id: n.id, x: n.x ?? 0, y: n.y ?? 0 })),
-    edges: flow.edges.map((edge, i) => {
+    width: laid.width ?? 0,
+    height: laid.height ?? 0,
+    nodes: placed.flatMap((f) => f.at.map((n) => ({ id: n.id, x: corner.get(f.id)!.x + n.x, y: corner.get(f.id)!.y + n.y }))),
+    groups: placed.filter((f) => f.group).map((f) => ({ id: f.id, ...corner.get(f.id)!, width: f.width, height: f.height })),
+    edges: arrows.map((edge, i) => {
       const e = edges.get(`e${i}`)!;
       const points = (e.sections ?? []).flatMap((s, j) => [...(j ? [] : [s.startPoint]), ...(s.bendPoints ?? []), s.endPoint]);
       const label = e.labels?.[0];

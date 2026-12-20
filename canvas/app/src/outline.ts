@@ -1,4 +1,4 @@
-import type { View, ViewBoard } from "../../server/view.ts";
+import type { View, ViewBoard, ViewFlow } from "../../server/view.ts";
 
 /** Where a reference or a search lands on one screen inside a storyboard or a flow. */
 export const childAnchor = (board: string, key: string | number) => `${board}#${key}`;
@@ -22,11 +22,22 @@ export function outline(view: View): OutlinePage[] {
         content.kind === "storyboard"
           ? content.frames.map((f, i) => ({ title: f.title, anchor: childAnchor(board.id, i), kind: "screen" as const, children: [] }))
           : content.kind === "flow"
-            ? content.nodes.map((n) => ({ title: n.title, anchor: childAnchor(board.id, n.id), kind: "screen" as const, children: [] }))
+            ? flowFrames(content).map((f) => ({ title: f.title, anchor: childAnchor(board.id, f.id), kind: "screen" as const, children: [] }))
             : [];
       return { title: board.title, anchor: board.id, kind, children };
     }),
   }));
+}
+
+/** A flow's frames as the layers panel lists them: a group once, under its page's name, in the order its first screen is given. */
+function flowFrames(flow: ViewFlow): { id: string; title: string }[] {
+  const groups = new Map(flow.groups.map((g) => [g.id, g.title]));
+  const seen = new Set<string>();
+  return flow.nodes.flatMap((n) => {
+    if (seen.has(n.frame)) return [];
+    seen.add(n.frame);
+    return [{ id: n.frame, title: groups.get(n.frame) ?? n.title }];
+  });
 }
 
 /**

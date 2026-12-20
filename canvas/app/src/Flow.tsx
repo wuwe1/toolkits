@@ -12,6 +12,7 @@ const CAPTION_FONT = grow(13, 11, 26);
 const STROKE = grow(2, 1.4, 5);
 const HEAD_SCALE = "clamp(1, calc(0.7 / var(--zoom, 1)), 2.6)";
 
+/** What the pointer is on; `node` names a frame, a group's or a screen's in none. */
 type Hot = { tab: string } | { node: string } | { edge: number } | null;
 
 /**
@@ -118,21 +119,43 @@ export function Flow({ flow, title, note, anchor, badges }: { flow: ViewFlow; ti
               </div>
             ),
         )}
-        {flow.nodes.map((node) => {
-          const focused = focusNode === node.id;
+        {flow.groups.map((group) => {
+          const focused = focusNode === group.id;
           const faded = hot !== null && "tab" in hot && !focused;
+          return (
+            <div
+              key={group.id}
+              data-anchor={childAnchor(anchor, group.id)}
+              className={cn("absolute rounded-[40px] bg-muted/40 ring-1 ring-border transition-opacity", focused && "ring-2 ring-foreground/50", faded && "opacity-35")}
+              style={{ left: group.x, top: group.y, width: group.width, height: group.height }}
+              onPointerEnter={() => setHover({ node: group.id })}
+              onPointerLeave={leave}
+            >
+              <Caption
+                title={group.title}
+                icon={roots.has(group.id) && <PanelBottom className="size-[1em] opacity-70" aria-label="Tab 栏" />}
+                className={cn("absolute bottom-full left-0", focused && "text-foreground")}
+                style={{ fontSize: CAPTION_FONT }}
+              />
+            </div>
+          );
+        })}
+        {flow.nodes.map((node) => {
+          const inGroup = node.frame !== node.id;
+          const focused = !inGroup && focusNode === node.id;
+          const faded = hot !== null && "tab" in hot && focusNode !== node.frame;
           return (
             <figure
               key={node.id}
               data-anchor={childAnchor(anchor, node.id)}
               className={cn("group/frame absolute m-0 transition-opacity", faded && "opacity-35")}
               style={{ left: node.x, top: node.y }}
-              onPointerEnter={() => setHover({ node: node.id })}
+              onPointerEnter={() => setHover({ node: node.frame })}
               onPointerLeave={leave}
             >
               <Caption
                 title={node.title}
-                icon={roots.has(node.id) && <PanelBottom className="size-[1em] opacity-70" aria-label="Tab 栏" />}
+                icon={!inGroup && roots.has(node.id) && <PanelBottom className="size-[1em] opacity-70" aria-label="Tab 栏" />}
                 className={cn("absolute bottom-full left-0", focused && "text-foreground")}
                 style={{ fontSize: CAPTION_FONT }}
               />

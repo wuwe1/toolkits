@@ -110,9 +110,21 @@ test("a flow's arrows join its own screens, may run back, and may repeat between
     { from: "sidebar", to: "chat" },
   ];
   assert.deepEqual(parse(flow(nodes, edges)).fragments[0].block, { kind: "flow", nodes, edges });
-  assert.throws(() => parse(flow(nodes, [{ from: "chat", to: "settings" }])), /edges\[0\]\.to: "settings" is not one of this flow's nodes; use one of "chat", "sidebar" or add a node with that id/);
+  assert.throws(() => parse(flow(nodes, [{ from: "chat", to: "settings" }])), /edges\[0\]\.to: "settings" is not one of this flow's nodes or groups; use one of "chat", "sidebar" or add a node with that id/);
   assert.throws(() => parse(flow([...nodes, { id: "chat", title: "又一个", image }], [])), /nodes\[2\]\.id: "chat" names two nodes/);
   assert.throws(() => parse(flow([{ id: "chat", title: "对话" }], [])), /nodes\[0\]\.image: expected an object/);
+});
+
+test("a flow's group holds the variants of one page, and arrows and tabs may name it", () => {
+  const image = { kind: "image", src: "a.png", width: 402, height: 874 };
+  const flow = (groups: unknown, nodes: unknown[], edges: unknown[] = []) => output([{ id: "map", title: "Map", block: { kind: "flow", groups, nodes, edges } }]);
+  const groups = [{ id: "history", title: "历史" }];
+  const nodes = [{ id: "chat", title: "对话", image }, { id: "history-1", title: "没有对话", image, group: "history" }, { id: "history-2", title: "有对话", image, group: "history" }];
+  const edges = [{ from: "chat", to: "history", label: "历史" }, { from: "history-2", to: "chat", label: "返回" }];
+  assert.deepEqual(parse(flow(groups, nodes, edges)).fragments[0].block, { kind: "flow", groups, nodes, edges });
+  assert.throws(() => parse(flow(groups, [{ ...nodes[1], group: "settings" }])), /nodes\[0\]\.group: "settings" is not one of this flow's groups/);
+  assert.throws(() => parse(flow(groups, [nodes[0]])), /groups: "history" holds no screen/);
+  assert.throws(() => parse(flow(groups, [{ ...nodes[0], id: "history" }])), /nodes\[0\]\.id: "history" names two nodes or a node and a group/);
 });
 
 test("a flow's tab bar is said once, each tab showing one of its screens", () => {
@@ -123,6 +135,6 @@ test("a flow's tab bar is said once, each tab showing one of its screens", () =>
   assert.deepEqual(block.kind === "flow" && block.tabs, tabs);
   const none = parse(flow(undefined)).fragments[0].block;
   assert.ok(none.kind === "flow" && !("tabs" in none), "a flow without a tab bar has no tabs");
-  assert.throws(() => parse(flow([{ label: "Artifacts", to: "artifacts" }])), /tabs\[0\]\.to: "artifacts" is not one of this flow's nodes; use one of "chat", "terminal" or add a node with that id/);
+  assert.throws(() => parse(flow([{ label: "Artifacts", to: "artifacts" }])), /tabs\[0\]\.to: "artifacts" is not one of this flow's nodes or groups; use one of "chat", "terminal" or add a node with that id/);
   assert.throws(() => parse(flow([{ to: "chat" }])), /tabs\[0\]\.label: expected a string/);
 });

@@ -1,6 +1,6 @@
 import type { Declaration, Image, Inline, Member, Sequence, Source } from "./ir.ts";
 import { type Board, type Canvas, isBoard, resolveDocLink } from "./layout.ts";
-import { arrowhead, type FlowLayout, roundedPath } from "./flow.ts";
+import { arrowhead, type FlowLayout, frameOf, roundedPath } from "./flow.ts";
 import type { Picture, Problem, View, ViewBoard, ViewContent } from "./view.ts";
 
 export const escape = (text: string) =>
@@ -121,13 +121,16 @@ function content(b: Board, context: Context, resources: Resources): ViewContent 
       const laid = resources.flows.get(b.id);
       if (!laid) return { kind: "html", block: "diagram", html: `<p class="missing">没能排出这张图</p>` };
       const at = new Map(laid.nodes.map((n) => [n.id, n]));
+      const frame = frameOf(block);
+      const titles = new Map((block.groups ?? []).map((g) => [g.id, g.title]));
       return {
         kind: "flow",
         width: laid.width,
         height: laid.height,
-        nodes: block.nodes.map((n) => ({ id: n.id, title: n.title, picture: picture(n.image, resources), x: at.get(n.id)!.x, y: at.get(n.id)!.y })),
+        nodes: block.nodes.map((n) => ({ id: n.id, title: n.title, picture: picture(n.image, resources), x: at.get(n.id)!.x, y: at.get(n.id)!.y, frame: frame(n.id) })),
+        groups: laid.groups.map((g) => ({ ...g, title: titles.get(g.id)! })),
         edges: laid.edges.map(({ points, ...edge }) => ({ ...edge, path: roundedPath(points, 12, HEAD), head: arrowhead(points, HEAD) })),
-        tabs: block.tabs ?? [],
+        tabs: (block.tabs ?? []).map((t) => ({ ...t, to: frame(t.to) })),
       };
     }
   }

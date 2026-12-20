@@ -50,9 +50,13 @@ export type ViewFlow = {
   kind: "flow";
   width: number;
   height: number;
-  nodes: { id: string; title: string; picture: Picture; x: number; y: number }[];
+  /** A screen in a group has its frame's id as `frame`; one in none is its own frame. */
+  nodes: { id: string; title: string; picture: Picture; x: number; y: number; frame: string }[];
+  /** The variants of one page, framed together under the page's name. */
+  groups: { id: string; title: string; x: number; y: number; width: number; height: number }[];
+  /** Between frames: a group's, or a screen's in none. */
   edges: { from: string; to: string; path: string; head: string; label?: FlowLabel }[];
-  /** The tab bar every screen shares, in tab order; empty when the flow has none. */
+  /** The tab bar every screen shares, in tab order, each tab to a frame; empty when the flow has none. */
   tabs: { label: string; to: string }[];
 };
 
