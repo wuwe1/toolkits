@@ -81,18 +81,36 @@ export type StoryFrame = StoryStep & { title: string; image: Image };
  * may be joined by several arrows. The canvas lays it out; the order of `nodes` is the order it
  * reads, left to right, so an arrow to an earlier node is drawn as one going back.
  */
-export type Flow = { kind: "flow"; nodes: FlowNode[]; edges: FlowEdge[]; tabs?: FlowTab[]; groups?: FlowGroup[] };
+export type Flow = { kind: "flow"; nodes: FlowNode[]; edges: FlowEdge[]; tabs?: FlowTab[]; groups?: FlowGroup[]; areas?: FlowArea[] };
 
-/** A screen; `group` puts it beside the other variants of its page. */
-export type FlowNode = { id: string; title: string; image: Image; group?: string };
+/**
+ * A part of the app, such as the terminal or settings. An arrow takes the color of the area it
+ * leads into. In color order, at most `MAX_AREAS`.
+ */
+export type FlowArea = { id: string; title: string };
+
+/**
+ * Only this many hues stay distinguishable for every pair of arrows, to every reader, color-blind
+ * ones included.
+ */
+export const MAX_AREAS = 3;
+
+/**
+ * A screen; `group` puts it beside the other variants of its page. `area` is for a screen in no
+ * group; a group's screens are in the group's area.
+ */
+export type FlowNode = { id: string; title: string; image: Image; group?: string; area?: string };
 
 /**
  * One page drawn in several variants (empty, with something in it), side by side in one frame.
  * Arrows and tabs may name the group or one of its screens; either way they meet the frame.
  */
-export type FlowGroup = { id: string; title: string };
+export type FlowGroup = { id: string; title: string; area?: string };
 
-export type FlowEdge = { from: string; to: string; label?: string };
+export const FLOW_EDGE_KINDS = ["back"] as const;
+
+/** `back`: the arrow returns to where the person came from, so it says the least and is drawn faint. */
+export type FlowEdge = { from: string; to: string; label?: string; kind?: (typeof FLOW_EDGE_KINDS)[number] };
 
 /**
  * A tab bar reachable from every screen, said once instead of as an arrow from each screen to
@@ -311,6 +329,27 @@ function block(value: Json, path: string): Block {
       };
     }
     case "flow": {
+      const areas = optional(o.areas, (v) => {
+        const list = array(v, `${path}.areas`);
+        if (list.length > MAX_AREAS) {
+          fail(`${path}.areas`, `has ${list.length} areas; only ${MAX_AREAS} hues stay distinguishable for every pair of arrows, so fold the rest into fewer areas`);
+        }
+        const seen = new Set<string>();
+        return list.map((a, i): FlowArea => {
+          const p = `${path}.areas[${i}]`;
+          const area = object(a, p);
+          const id = string(area.id, `${p}.id`);
+          if (seen.has(id)) fail(`${p}.id`, `"${id}" names two areas; give each area its own id`);
+          seen.add(id);
+          return { id, title: string(area.title, `${p}.title`) };
+        });
+      });
+      const areaIDs = new Set((areas ?? []).map((a) => a.id));
+      const area = (v: Json, p: string) =>
+        optional(v, (x) => {
+          const id = string(x, p);
+          return areaIDs.has(id) ? id : fail(p, `"${id}" is not one of this flow's areas; add it to "areas" or leave "area" out`);
+        });
       const ids = new Set<string>();
       const groups = optional(o.groups, (v) =>
         array(v, `${path}.groups`).map((g, i): FlowGroup => {
@@ -319,7 +358,7 @@ function block(value: Json, path: string): Block {
           const id = string(group.id, `${p}.id`);
           if (ids.has(id)) fail(`${p}.id`, `"${id}" names two groups; give each page its own id`);
           ids.add(id);
-          return { id, title: string(group.title, `${p}.title`) };
+          return { id, title: string(group.title, `${p}.title`), ...defined({ area: area(group.area, `${p}.area`) }) };
         }),
       );
       const groupIDs = new Set(ids);
@@ -335,7 +374,10 @@ function block(value: Json, path: string): Block {
           const g = string(v, `${p}.group`);
           return groupIDs.has(g) ? g : fail(`${p}.group`, `"${g}" is not one of this flow's groups; add it to "groups" or leave "group" out`);
         });
-        return { id, title: string(node.title, `${p}.title`), image: image(picture, `${p}.image`), ...defined({ group }) };
+        if (group !== undefined && node.area !== undefined) {
+          fail(`${p}.area`, `a screen in group "${group}" is in the group's area; set "area" on the group and leave it off the screen`);
+        }
+        return { id, title: string(node.title, `${p}.title`), image: image(picture, `${p}.image`), ...defined({ group, area: area(node.area, `${p}.area`) }) };
       });
       const end = (v: Json, q: string) => {
         const id = string(v, q);
@@ -344,9 +386,15 @@ function block(value: Json, path: string): Block {
       const edges = array(o.edges, `${path}.edges`).map((e, i): FlowEdge => {
         const p = `${path}.edges[${i}]`;
         const edge = object(e, p);
+        const kind = optional(edge.kind, (v) => {
+          const k = string(v, `${p}.kind`);
+          return (FLOW_EDGE_KINDS as readonly string[]).includes(k)
+            ? (k as FlowEdge["kind"])
+            : fail(`${p}.kind`, `expected ${FLOW_EDGE_KINDS.map((x) => `"${x}"`).join(" or ")}; leave "kind" out for an arrow that goes forward`);
+        });
         return {
           from: end(edge.from, `${p}.from`), to: end(edge.to, `${p}.to`),
-          ...defined({ label: optional(edge.label, (v) => string(v, `${p}.label`)) }),
+          ...defined({ label: optional(edge.label, (v) => string(v, `${p}.label`)), kind }),
         };
       });
       const tabs = optional(o.tabs, (v) =>
@@ -359,7 +407,7 @@ function block(value: Json, path: string): Block {
       for (const group of groups ?? []) {
         if (!nodes.some((n) => n.group === group.id)) fail(`${path}.groups`, `"${group.id}" holds no screen; give one of its screens "group": "${group.id}" or drop the group`);
       }
-      return { kind: "flow", nodes, edges, ...(tabs ? { tabs } : {}), ...(groups ? { groups } : {}) };
+      return { kind: "flow", nodes, edges, ...(tabs ? { tabs } : {}), ...(groups ? { groups } : {}), ...(areas ? { areas } : {}) };
     }
     default:
       return fail(`${path}.kind`, 'expected "declaration", "table", "list", "image", "diagram", "sequence", "storyboard" or "flow"');

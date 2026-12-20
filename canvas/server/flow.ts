@@ -1,6 +1,6 @@
 import elkjs from "elkjs/lib/elk.bundled.js";
 import type { ElkExtendedEdge, ElkNode } from "elkjs/lib/elk-api.js";
-import type { Flow, FlowNode } from "./ir.ts";
+import type { Flow, FlowEdge, FlowNode } from "./ir.ts";
 import type { FlowLabel } from "./view.ts";
 
 /**
@@ -25,14 +25,14 @@ export type Point = { x: number; y: number };
 /**
  * A flow placed: every screen's top-left corner, every group's frame, and every arrow's path,
  * head and label box. An arrow runs between frames: `from` and `to` name a group, or a screen in
- * none.
+ * none. `area` is the area of the frame it leads into, which the viewer colors it by.
  */
 export type FlowLayout = {
   width: number;
   height: number;
   nodes: { id: string; x: number; y: number }[];
   groups: { id: string; x: number; y: number; width: number; height: number }[];
-  edges: { from: string; to: string; points: Point[]; label?: FlowLabel }[];
+  edges: { from: string; to: string; points: Point[]; label?: FlowLabel; area?: string; kind?: FlowEdge["kind"] }[];
 };
 
 /** Inside a group's frame: room around its screens and between them. Each screen's caption sits above it, in the frame. */
@@ -42,6 +42,12 @@ export const GROUP = { padding: 32, gap: 64 };
 export function frameOf(flow: Flow): (id: string) => string {
   const group = new Map(flow.nodes.map((n) => [n.id, n.group ?? n.id]));
   return (id) => group.get(id) ?? id;
+}
+
+/** The area a frame is in: its group's, or its screen's when the screen is in no group. */
+export function areaOf(flow: Flow): (frame: string) => string | undefined {
+  const area = new Map<string, string | undefined>([...flow.nodes.map((n) => [n.id, n.area] as const), ...(flow.groups ?? []).map((g) => [g.id, g.area] as const)]);
+  return (frame) => area.get(frame);
 }
 
 /** Each frame the layout places, in the order its first screen is given, with its screens' offsets inside it. */
@@ -92,16 +98,20 @@ export async function layoutFlow(flow: Flow): Promise<FlowLayout> {
   const roots = [...new Set((flow.tabs ?? []).map((t) => frame(t.to)))];
   const placed = frames(flow);
   const grouped = new Set(placed.filter((f) => f.group).map((f) => f.id));
+  const area = areaOf(flow);
   // Arrows between variants of two pages are arrows between the pages: one per label. One from a
-  // page to itself (a variant to another) says nothing the frame does not.
-  const seen = new Set<string>();
-  const arrows = flow.edges.flatMap((edge) => {
+  // page to itself (a variant to another) says nothing the frame does not. A merged arrow runs
+  // back only if each arrow in it does: a forward press must not be drawn faint.
+  const merged = new Map<string, FlowEdge>();
+  for (const edge of flow.edges) {
     const [from, to] = [frame(edge.from), frame(edge.to)];
     const key = JSON.stringify([from, to, edge.label ?? null]);
-    if ((from === to && grouped.has(from)) || seen.has(key)) return [];
-    seen.add(key);
-    return [{ ...edge, from, to }];
-  });
+    if (from === to && grouped.has(from)) continue;
+    const kept = merged.get(key);
+    if (!kept) merged.set(key, { ...edge, from, to });
+    else if (kept.kind !== edge.kind) delete kept.kind;
+  }
+  const arrows = [...merged.values()];
   const nodes = [...placed].sort((a, b) => rank(roots, a.id) - rank(roots, b.id));
   // ELK fails (a null dereference inside it) when an edge joins two nodes both held to the first
   // layer; a tab root joined to another by an edge of its own is left to the order alone.
@@ -162,11 +172,14 @@ export async function layoutFlow(flow: Flow): Promise<FlowLayout> {
       const points = (e.sections ?? []).flatMap((s, j) => [...(j ? [] : [s.startPoint]), ...(s.bendPoints ?? []), s.endPoint]);
       const label = e.labels?.[0];
       const box = label && { x: label.x ?? 0, y: label.y ?? 0, width: label.width ?? 0, height: label.height ?? 0 };
+      const into = area(edge.to);
       return {
         from: edge.from,
         to: edge.to,
         points,
         ...(edge.label && box ? { label: { text: edge.label, ...box, line: lineSide(points, box) } } : {}),
+        ...(into ? { area: into } : {}),
+        ...(edge.kind ? { kind: edge.kind } : {}),
       };
     }),
   };

@@ -131,6 +131,7 @@ function content(b: Board, context: Context, resources: Resources): ViewContent 
         groups: laid.groups.map((g) => ({ ...g, title: titles.get(g.id)! })),
         edges: laid.edges.map(({ points, ...edge }) => ({ ...edge, path: roundedPath(points, 12, HEAD), head: arrowhead(points, HEAD) })),
         tabs: (block.tabs ?? []).map((t) => ({ ...t, to: frame(t.to) })),
+        areas: block.areas ?? [],
       };
     }
   }

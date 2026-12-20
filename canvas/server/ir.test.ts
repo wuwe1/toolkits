@@ -138,3 +138,33 @@ test("a flow's tab bar is said once, each tab showing one of its screens", () =>
   assert.throws(() => parse(flow([{ label: "Artifacts", to: "artifacts" }])), /tabs\[0\]\.to: "artifacts" is not one of this flow's nodes or groups; use one of "chat", "terminal" or add a node with that id/);
   assert.throws(() => parse(flow([{ to: "chat" }])), /tabs\[0\]\.label: expected a string/);
 });
+
+test("a flow's areas color the arrows into them: at most three, named by screens in no group and by groups", () => {
+  const image = { kind: "image", src: "a.png", width: 402, height: 874 };
+  const flow = (block: object) => output([{ id: "map", title: "Map", block: { kind: "flow", nodes: [], edges: [], ...block } }]);
+  const areas = [{ id: "talk", title: "对话" }, { id: "work", title: "终端" }];
+  const groups = [{ id: "history", title: "历史", area: "talk" }];
+  const nodes = [
+    { id: "chat", title: "对话", image, area: "talk" },
+    { id: "history-1", title: "没有对话", image, group: "history" },
+    { id: "terminal", title: "终端", image, area: "work" },
+    { id: "settings", title: "设置", image },
+  ];
+  const edges = [{ from: "chat", to: "terminal", label: "整理周报" }, { from: "terminal", to: "chat", label: "返回", kind: "back" }];
+  assert.deepEqual(parse(flow({ areas, groups, nodes, edges })).fragments[0].block, { kind: "flow", areas, groups, nodes, edges });
+
+  const fails = (block: object, pattern: RegExp) => assert.throws(() => parse(flow(block)), pattern);
+  fails({ areas, nodes: [{ ...nodes[0], area: "settings" }] }, /nodes\[0\]\.area: "settings" is not one of this flow's areas; add it to "areas" or leave "area" out/);
+  fails({ areas, groups: [{ ...groups[0], area: "files" }], nodes: [nodes[1]] }, /groups\[0\]\.area: "files" is not one of this flow's areas/);
+  fails({ nodes: [nodes[0]] }, /nodes\[0\]\.area: "talk" is not one of this flow's areas/);
+  fails(
+    { areas: [...areas, { id: "files", title: "Artifacts" }, { id: "settings", title: "设置" }] },
+    /areas: has 4 areas; only 3 hues stay distinguishable for every pair of arrows, so fold the rest into fewer areas/,
+  );
+  fails({ areas: [areas[0], areas[0]] }, /areas\[1\]\.id: "talk" names two areas/);
+  fails(
+    { areas, groups, nodes: [{ ...nodes[1], area: "work" }] },
+    /nodes\[0\]\.area: a screen in group "history" is in the group's area; set "area" on the group and leave it off the screen/,
+  );
+  fails({ nodes, areas, groups, edges: [{ ...edges[1], kind: "up" }] }, /edges\[0\]\.kind: expected "back"; leave "kind" out for an arrow that goes forward/);
+});

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { arrowhead, CAPTION, GROUP, labelWidth, layoutFlow, lineSide, type Point, roundedPath } from "./flow.ts";
 import type { Flow } from "./ir.ts";
+import { assemble } from "./layout.ts";
+import { view } from "./page.ts";
 
 const image = { kind: "image" as const, src: "a.png", width: 402, height: 874 };
 const node = (id: string) => ({ id, title: id, image });
@@ -160,4 +162,52 @@ test("a group's variants sit side by side in its frame, and arrows to any of the
     assert.ok(n.y - CAPTION >= frame.y && n.y + image.height <= frame.y + frame.height, `${id} and its caption inside the frame`);
   }
   assert.ok(at.chat.x + image.width < frame.x && frame.x + frame.width < at.settings.x, "the frame takes its place in the flow like a screen");
+});
+
+test("an arrow carries the area of the frame it leads into and whether it goes back, through a merge too", async () => {
+  const laid = await layoutFlow({
+    kind: "flow",
+    areas: [{ id: "talk", title: "对话" }, { id: "work", title: "终端" }],
+    groups: [{ id: "history", title: "历史", area: "talk" }],
+    nodes: [node("chat"), { ...node("history-1"), group: "history" }, { ...node("history-2"), group: "history" }, { ...node("terminal"), area: "work" }, node("settings")],
+    edges: [
+      { from: "chat", to: "history-1", label: "历史" },
+      { from: "chat", to: "history-2", label: "历史" },
+      { from: "history-1", to: "terminal", label: "整理周报" },
+      { from: "terminal", to: "history-1", label: "返回", kind: "back" },
+      { from: "terminal", to: "history-2", label: "返回", kind: "back" },
+      { from: "settings", to: "chat", label: "关闭", kind: "back" },
+      { from: "terminal", to: "settings", label: "设置" },
+      { from: "history-1", to: "chat", label: "对话", kind: "back" },
+      { from: "history-2", to: "chat", label: "对话" },
+    ],
+  });
+  assert.deepEqual(
+    laid.edges.map((e) => [e.from, e.to, e.area, e.kind]),
+    [
+      ["chat", "history", "talk", undefined],
+      ["history", "terminal", "work", undefined],
+      ["terminal", "history", "talk", "back"],
+      ["settings", "chat", undefined, "back"],
+      ["terminal", "settings", undefined, undefined],
+      ["history", "chat", undefined, undefined],
+    ],
+    "a merged arrow goes back only if each arrow in it does",
+  );
+  assert.ok(laid.edges.every((e) => !("area" in e && e.area === undefined) && !("kind" in e && e.kind === undefined)), "an arrow with neither leaves the fields out");
+});
+
+test("the view hands the viewer each arrow's area and kind, and the areas in color order for the legend", async () => {
+  const map: Flow = {
+    kind: "flow",
+    areas: [{ id: "work", title: "终端" }],
+    nodes: [node("chat"), { ...node("terminal"), area: "work" }],
+    edges: [{ from: "chat", to: "terminal", label: "整理周报" }, { from: "terminal", to: "chat", label: "返回", kind: "back" }],
+  };
+  const { canvas } = assemble({ title: "T", adapters: { app: { run: "true" } }, pages: [{ title: "P", rows: [["app:map"]] }] }, new Map([["app", { ir: 1, fragments: [{ id: "map", title: "Map", block: map }] }]]));
+  const shown = view(canvas, { stamp: "", live: false, problems: [], picture: (src) => src, diagrams: new Map(), flows: new Map([["app:map", await layoutFlow(map)]]) });
+  const content = shown.pages[0].rows[0][0].content;
+  assert.ok(content.kind === "flow");
+  assert.deepEqual(content.areas, map.areas);
+  assert.deepEqual(content.edges.map((e) => [e.area, e.kind]), [["work", undefined], [undefined, "back"]]);
 });
