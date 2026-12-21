@@ -97,6 +97,10 @@ $compose
 {"op":"status"}
 EOF
     grep -q '^submitted 本地测试$' "$tmp/log"
+    echo '{"op":"scroll","match":{"identifier":"scroller"},"fraction":1}' | background | grep -q '"fraction":1'
+    test "$(grep '^scrolled ' "$tmp/log" | tail -n 1)" = "scrolled 1876"
+    if echo '{"op":"scroll","match":{"identifier":"probe"},"fraction":1}' | background > "$tmp/result"; then exit 1; fi
+    grep -q '"error":"not_scroll_area"' "$tmp/result"
     shot=$(echo "{\"op\":\"capture\",\"path\":\"$tmp/back.png\"}" | background)
     echo "$shot" | grep -q "\"window\":$id"
     capture "$shot" "$(background status)" > /dev/null
@@ -261,6 +265,18 @@ grep -q '"error":"bad_scroll"' "$tmp/result"
 test "$(grep -c '^pad ' "$tmp/log")" -eq "$pads"
 test "$(grep '^scrolled ' "$tmp/log" | tail -n 1)" = "scrolled 120"
 
+# scroll by the scroll bar: half way down the 2,000-point page in a 124-point view is 938.
+echo '{"op":"scroll","match":{"identifier":"scroller"},"fraction":0.5}' | tool | grep -q '"fraction":0.5'
+test "$(grep '^scrolled ' "$tmp/log" | tail -n 1)" = "scrolled 938"
+for bad in 'not_scroll_area:"match":{"identifier":"pad"},"fraction":0' 'bad_fraction:"match":{"identifier":"scroller"},"fraction":2' \
+    'bad_axis:"match":{"identifier":"scroller"},"fraction":0,"axis":"diagonal"' \
+    'no_scrollbar:"match":{"identifier":"scroller"},"fraction":0,"axis":"horizontal"' \
+    'bad_scroll:"match":{"identifier":"scroller"},"fraction":0,"dy":10'; do
+    if echo "{\"op\":\"scroll\",${bad#*:}}" | tool > "$tmp/result"; then exit 1; fi
+    grep -q "\"error\":\"${bad%%:*}\"" "$tmp/result"
+done
+test "$(grep '^scrolled ' "$tmp/log" | tail -n 1)" = "scrolled 938"
+
 if tool > "$tmp/result" <<'EOF'
 {"op":"click","at":[-1,0]}
 {"op":"status"}
@@ -317,7 +333,7 @@ tool > "$tmp/result" <<EOF
 EOF
 test "$(grep -c '"borrowed":true,"frontRestored":true' "$tmp/result")" -eq 5
 test "$(grep -c '^pad right$' "$tmp/log")" -eq 2
-test "$(grep '^scrolled ' "$tmp/log" | tail -n 1)" = "scrolled 80"
+test "$(grep '^scrolled ' "$tmp/log" | tail -n 1)" = "scrolled 898"
 grep -q '^key 97$' "$tmp/log"
 grep '^text ' "$tmp/log" | tail -n 1 | grep -q '借用打字$'
 test "$before" = "$(pbpaste | shasum)"

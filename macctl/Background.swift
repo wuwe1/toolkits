@@ -173,6 +173,10 @@ private struct Identity: Equatable {
         }
         try require(identity.title == expectedTitle, "title_unconfirmed")
       }
+    case "scroll" where req["match"] != nil:
+      let (bar, fraction) = try scrollBar(try match(window, req), req)
+      sent = try set(bar, kAXValueAttribute, fraction)
+      mark = try scrolled(bar, fraction)
     case "select", "scroll":
       try require(target.app.bundleIdentifier == "com.apple.iWork.Numbers", "numbers_required")
       if table == nil { table = try sheet(window) }

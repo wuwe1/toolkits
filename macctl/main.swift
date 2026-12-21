@@ -198,6 +198,26 @@ func match(_ win: AXUIElement, _ req: Object) throws -> AXUIElement {
   }
 }
 
+// The scroll bar of an AXScrollArea and the fraction to set it to: 0 is the top or left, 1 the end.
+func scrollBar(_ area: AXUIElement, _ req: Object) throws -> (AXUIElement, NSNumber) {
+  try require(attr(area, kAXRoleAttribute) as? String == "AXScrollArea", "not_scroll_area")
+  guard let fraction = number(req["fraction"], 0...1) else { throw Failure("bad_fraction") }
+  let axis = req["axis"] ?? "vertical"
+  guard let name = ["vertical": "AXVerticalScrollBar", "horizontal": "AXHorizontalScrollBar"][axis as? String ?? ""]
+  else { throw Failure("bad_axis") }
+  guard let bar = element(area, name) else { throw Failure("no_scrollbar") }
+  var writable: DarwinBoolean = false
+  guard AXUIElementIsAttributeSettable(bar, kAXValueAttribute as CFString, &writable) == .success, writable.boolValue
+  else { throw Failure("not_writable") }
+  return (bar, NSNumber(value: fraction))
+}
+
+func scrolled(_ bar: AXUIElement, _ fraction: NSNumber) throws -> Object {
+  guard let value = attr(bar, kAXValueAttribute) as? Double, abs(value - fraction.doubleValue) <= 0.005
+  else { throw Failure("scroll_unconfirmed") }
+  return ["fraction": value]
+}
+
 // A JSON number in range; JSONSerialization gives booleans as NSNumber too.
 func number(_ raw: Any?, _ range: ClosedRange<Double>) -> Double? {
   guard let value = raw as? NSNumber, CFGetTypeID(value) != CFBooleanGetTypeID(), range.contains(value.doubleValue)
@@ -631,6 +651,15 @@ func inputCounts() -> [UInt32] {
     case "menu": return try menu(req["path"])
     case "key": try key(req["key"] as? String ?? "")
     case "type": try type(req["text"])
+    case "scroll" where req["match"] != nil:
+      guard let win = main else { throw Failure("no_window") }
+      for key in ["at", "px", "dx", "dy"] { try require(req[key] == nil, "bad_scroll") }
+      let (bar, fraction) = try scrollBar(try match(win, req), req)
+      try check()
+      try require(
+        AXUIElementSetAttributeValue(bar, kAXValueAttribute as CFString, fraction) == .success, "ax_write_failed")
+      usleep(100000)
+      return try scrolled(bar, fraction)
     case "click", "drag", "scroll": try pointer(req, op)
     case "copy":
       return try clipboard { board, owned in
@@ -715,11 +744,12 @@ func inputCounts() -> [UInt32] {
       macctl BUNDLE [--pid N] [status|tree|activate]
       macctl BUNDLE [--pid N] --background WINDOW_ID [--allow-focus-change] [status|tree]
       Background ops: status, tree, get (match), wait, capture (path), press (match, optional within),
-                      compose/clear (match, text, ready), Numbers select (cell), scroll (fraction).
+                      compose/clear (match, text, ready), scroll (match, fraction, axis),
+                      Numbers select (cell) and scroll (fraction).
       Without a verb: one JSON object per line on stdin. Stops at the first error.
       Ops: status, tree, activate, pin, get (match), wait (match, until or field and equals, timeout),
            press (match, action), focus (match), menu (path), key (key), click (at or px, button,
-           count, hold), drag (at or px, to or toPx), scroll (at or px, dx, dy), paste (text or files),
+           count, hold), drag (at or px, to or toPx), scroll (at or px, dx, dy; or match, fraction, axis), paste (text or files),
            type (text), copy, capture (path).
       Default mode requires the frontmost app for input. click, drag, scroll, key, paste and type with
       "restore":true bring it forward for the input, then put back the pointer and the previous

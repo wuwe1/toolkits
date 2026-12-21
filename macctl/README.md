@@ -40,6 +40,7 @@ EOF_JSON
 | click, drag | `"at":[40,80]`, also `"to":[50,120]` for drag, optional `"restore":true` and `"idle":3` | Points from top left of main window, including title bar; `"px"` and `"toPx"` take pixels of a capture instead |
 | click | optional `"button":"right"`, `"count":2` (up to 3), `"hold":1.5` (seconds, up to 10) | Right click, double or triple click, long press |
 | scroll | `"at":[40,80]` or `"px"`, `"dx":0`, `"dy":120`, optional `"restore":true` | Wheel events in pixels at that point, down and right positive, in steps of 40 |
+| scroll | `"match":{"role":"AXScrollArea"}`, `"fraction":0.5`, optional `"axis":"horizontal"` | Set the scroll area's scroll bar through AX, 0 at the top or left, 1 at the end, and read it back; no pointer |
 | paste | `"text":"hello"` or `"files":["/absolute/path"]`, optional `"restore":true` | Temporarily put text or file URLs on the pasteboard and press Cmd+V |
 | type | `"text":"你好 👋"`, optional `"restore":true` | Unicode text on key events to the PID, not through the pasteboard or the input source; no control characters, and no single character over the 20 UTF-16 units an event carries |
 | copy | | Cmd+C, returning copied flag, item count, text and file paths |
@@ -79,7 +80,7 @@ macctl com.apple.iWork.Numbers --background "$WINDOW_ID" <<'JSON'
 JSON
 ```
 
-The background session accepts only `status`, `tree`, `get`, `wait`, `capture`, `press`, `compose`, `clear`, `select` and `scroll`. Use the normal exact `match` for `press`; only AXPress, since other actions may bring the window forward. Select and vertical scroll require a single table on the active Numbers sheet. Use A through Z and one-based row numbers including headers. Scroll to a visible row before selecting. Selection and scroll results are read back. A press reports AX acceptance only. Check the resulting state before repeating an action.
+The background session accepts only `status`, `tree`, `get`, `wait`, `capture`, `press`, `compose`, `clear`, `select` and `scroll`. Use the normal exact `match` for `press`; only AXPress, since other actions may bring the window forward. `scroll` with a `match` sets any scroll area's scroll bar, as in the foreground. Without one, select and vertical scroll require a single table on the active Numbers sheet. Use A through Z and one-based row numbers including headers. Scroll to a visible row before selecting. Selection and scroll results are read back. A press reports AX acceptance only. Check the resulting state before repeating an action.
 
 Action replies include `sent` and `confirmed` in Unix seconds and sampled pointer displacement in points. Selection and press include the center as `xRatio` and `yRatio` measured from the top left of the window. The driver never activates the app or sends pointer or keyboard events in this mode. Apps can still activate themselves. Changes to the foreground focus or target window detected at action boundaries stop the session. Already applied actions remain in effect.
 
