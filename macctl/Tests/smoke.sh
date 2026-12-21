@@ -104,6 +104,28 @@ tool > "$tmp/result" <<'EOF'
 EOF
 grep -q '"text":"验证 Test 013"' "$tmp/result"
 test "$before" = "$(pbpaste | shasum)"
+# key: forward delete takes the character after the caret; every key reaches Probe as its physical key code.
+tool > "$tmp/result" <<'EOF'
+{"op":"focus","match":{"identifier":"probe"}}
+{"op":"key","key":"cmd+a"}
+{"op":"paste","text":"abc"}
+{"op":"key","key":"left"}
+{"op":"key","key":"forwarddelete"}
+{"op":"key","key":"f1"}
+{"op":"key","key":"f5"}
+{"op":"key","key":"f12"}
+{"op":"key","key":"home"}
+{"op":"key","key":"end"}
+{"op":"key","key":"pageup"}
+{"op":"key","key":"pagedown"}
+{"op":"key","key":"shift+/"}
+{"op":"key","key":"`"}
+{"op":"key","key":"\\"}
+EOF
+grep -q '^text ab$' "$tmp/log"
+test "$(grep '^key ' "$tmp/log" | tail -n 12 | cut -d ' ' -f 2 | tr '\n' ' ')" = "123 117 122 96 111 115 119 116 121 44 50 42 "
+if echo '{"op":"key","key":"f13"}' | tool > "$tmp/result"; then exit 1; fi
+grep -q '"error":"bad_key"' "$tmp/result"
 if tool > "$tmp/result" <<'EOF'
 {"op":"click","at":[-1,0]}
 {"op":"status"}
@@ -152,11 +174,21 @@ EOF
     grep -q '"error":"user_active"' "$tmp/result"
     expected=$((expected + 1))
 done
-kill "$other"
 test "$(grep -c '"borrowed":true,"frontRestored":true' "$tmp/result")" -eq 2
 test "$start" = "$("$tmp/person")"
+# key and paste borrow the front the same way, into Probe's focused field; the clipboard is put back.
+tool > "$tmp/result" <<'EOF'
+{"op":"key","key":"f6","restore":true,"idle":0}
+{"op":"paste","text":"借用","restore":true,"idle":0}
+EOF
+test "$(grep -c '"borrowed":true,"frontRestored":true' "$tmp/result")" -eq 2
+test "$(grep '^key ' "$tmp/log" | tail -n 2 | head -n 1)" = "key 97"
+grep '^text ' "$tmp/log" | tail -n 1 | grep -q '借用$'
+test "$before" = "$(pbpaste | shasum)"
+"$binary" local.macctl.probe --pid "$other" status | grep -q '"front":true'
+kill "$other"
 test "$(clicks)" -eq $((expected + 2))
-if echo '{"op":"key","key":"a","restore":true}' | tool > "$tmp/result"; then exit 1; fi
+if echo '{"op":"press","match":{"title":"Finish"},"restore":true}' | tool > "$tmp/result"; then exit 1; fi
 grep -q '"error":"bad_restore"' "$tmp/result"
 
 # capture, then click the checkbox by its pixels in that capture.

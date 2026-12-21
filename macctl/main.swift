@@ -119,6 +119,9 @@ func shortcut(_ spec: String) throws -> (CGKeyCode, CGEventFlags) {
     "6": 22, "5": 23, "9": 25, "7": 26, "8": 28, "0": 29, "o": 31, "u": 32, "i": 34, "p": 35,
     "enter": 36, "l": 37, "j": 38, "k": 40, "n": 45, "m": 46, "tab": 48, "space": 49, "delete": 51,
     "escape": 53, "left": 123, "right": 124, "down": 125, "up": 126,
+    "-": 27, "=": 24, "[": 33, "]": 30, "\\": 42, ";": 41, "'": 39, ",": 43, ".": 47, "/": 44, "`": 50,
+    "f1": 122, "f2": 120, "f3": 99, "f4": 118, "f5": 96, "f6": 97, "f7": 98, "f8": 100, "f9": 101, "f10": 109,
+    "f11": 103, "f12": 111, "home": 115, "end": 119, "pageup": 116, "pagedown": 121, "forwarddelete": 117,
   ]
   let parts = spec.lowercased().components(separatedBy: "+")
   guard let last = parts.last, let code = codes[last] else { throw Failure("bad_key") }
@@ -309,7 +312,7 @@ func inputCounts() -> [UInt32] {
   // them: pointer events posted to the process reach it with no effect. So bring the app forward
   // for the input alone, then put the pointer and the previous front app back. Not while the person
   // is at work: their next key or click would land in the borrowed app.
-  func borrowingFront(idle: Double, _ input: () throws -> Void) throws -> Object {
+  func borrowingFront(idle: Double, _ input: () throws -> Object) throws -> Object {
     let now = ProcessInfo.processInfo.systemUptime
     let quiet = now - (lastPersonInput().max() ?? 0)
     try require(quiet >= idle, "user_active")
@@ -318,7 +321,7 @@ func inputCounts() -> [UInt32] {
     return reply
   }
 
-  private func borrowed(_ input: () throws -> Void) throws -> Object {
+  private func borrowed(_ input: () throws -> Object) throws -> Object {
     guard let pointer = CGEvent(source: nil)?.location else { throw Failure("pointer_unknown") }
     let previous = NSWorkspace.shared.frontmostApplication
     let wasFront = front
@@ -339,30 +342,32 @@ func inputCounts() -> [UInt32] {
         restored = NSWorkspace.shared.frontmostApplication?.processIdentifier == previous.processIdentifier
       }
     }
-    try outcome.get()
-    return ["borrowed": !wasFront, "frontRestored": restored]
+    var reply = try outcome.get()
+    reply["borrowed"] = !wasFront
+    reply["frontRestored"] = restored
+    return reply
   }
 
   func run(_ req: Object) throws -> Object {
     guard let op = req["op"] as? String else { throw Failure("bad_request") }
+    var idle: Double?
     if let restore = req["restore"] {
-      guard let restore = restore as? Bool, ["click", "drag"].contains(op) else { throw Failure("bad_restore") }
-      var idle = 3.0
-      if let raw = req["idle"] {
-        guard restore, let number = raw as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
-          (0...60).contains(number.doubleValue)
-        else { throw Failure("bad_idle") }
-        idle = number.doubleValue
-      }
-      if restore {
-        try require(AXIsProcessTrusted(), "accessibility_required")
-        return try borrowingFront(idle: idle) {
-          try check()
-          try pointer(req, drag: op == "drag")
-        }
-      }
+      guard let restore = restore as? Bool, ["click", "drag", "key", "paste"].contains(op)
+      else { throw Failure("bad_restore") }
+      if restore { idle = 3 }
     }
-    try require(req["idle"] == nil, "bad_idle")
+    if let raw = req["idle"] {
+      guard idle != nil, let number = raw as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
+        (0...60).contains(number.doubleValue)
+      else { throw Failure("bad_idle") }
+      idle = number.doubleValue
+    }
+    guard let idle else { return try perform(op, req) }
+    try require(AXIsProcessTrusted(), "accessibility_required")
+    return try borrowingFront(idle: idle) { try perform(op, req) }
+  }
+
+  private func perform(_ op: String, _ req: Object) throws -> Object {
     if req["requireWindow"] != nil {
       guard let frame = req["requireWindow"] as? Object, frame.count == 4
       else { throw Failure("bad_frame") }
@@ -498,7 +503,7 @@ func inputCounts() -> [UInt32] {
       Ops: status, tree, activate, pin, press/focus (match), key (key), click (at),
            drag (at,to), paste (text or files), copy, capture (path). click and drag take "px" and
            "toPx", pixels of a capture, in place of "at" and "to". Default mode requires the frontmost app for input;
-           click and drag with "restore":true bring it forward for the input, then put back the pointer
+           click, drag, key and paste with "restore":true bring it forward for the input, then put back the pointer
            and the previous front app; not within "idle" seconds (default 3) of the person's input.
       """)
     return

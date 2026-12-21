@@ -1,11 +1,14 @@
 import AppKit
 
-@MainActor final class Receiver: NSObject {
+func log(_ line: String) { FileHandle.standardOutput.write(Data("\(line)\n".utf8)) }
+
+@MainActor final class Receiver: NSObject, NSTextFieldDelegate {
   let field: NSTextField
   init(_ field: NSTextField) { self.field = field }
-  @objc func finish() { FileHandle.standardOutput.write(Data("clicked Finish\n".utf8)) }
+  func controlTextDidChange(_ note: Notification) { log("text \(field.stringValue)") }
+  @objc func finish() { log("clicked Finish") }
   @objc func submit() {
-    FileHandle.standardOutput.write(Data("submitted \(field.stringValue)\n".utf8))
+    log("submitted \(field.stringValue)")
     field.window?.title = "Submitted"
     field.stringValue = ""
   }
@@ -33,18 +36,23 @@ let button = NSButton(checkboxWithTitle: "Finish", target: nil, action: nil)
 button.frame = NSRect(x: 10, y: 8, width: 90, height: 31)
 window.contentView?.addSubview(button)
 let receiver = Receiver(field)
+field.delegate = receiver
+let keys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+  log("key \(event.keyCode)")
+  return event
+}
 if background {
   let submit = NSButton(title: "Submit", target: receiver, action: #selector(Receiver.submit))
   submit.frame = NSRect(x: 112, y: 8, width: 100, height: 31)
   submit.isEnabled = false
   window.contentView?.addSubview(submit)
   window.orderBack(nil)
-  FileHandle.standardOutput.write(Data("\(window.windowNumber)\n".utf8))
+  log("\(window.windowNumber)")
   Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { _ in
     MainActor.assumeIsolated {
       submit.isEnabled = !field.stringValue.isEmpty
       if button.state == .on {
-        FileHandle.standardOutput.write(Data("checked\n".utf8))
+        log("checked")
         button.state = .off
       }
     }
