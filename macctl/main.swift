@@ -260,14 +260,19 @@ func inputCounts() -> [UInt32] {
   private func pointerEvents(_ req: Object, drag: Bool) throws {
     guard let win = main else { throw Failure("no_window") }
     let b = try bounds(win)
-    func point(_ name: String) throws -> CGPoint {
-      guard let coords = req[name] as? [Double], coords.count == 2,
-        coords[0] >= 0, coords[0] < b.width, coords[1] >= 0, coords[1] < b.height
+    // Points, or pixels of a capture of the window.
+    func point(_ name: String, _ pixelName: String) throws -> CGPoint {
+      let scale = req[pixelName] == nil ? 1 : try displayScale(b)
+      guard (req[name] == nil) != (req[pixelName] == nil),
+        let raw = (req[name] ?? req[pixelName]) as? [Double], raw.count == 2
+      else { throw Failure("bad_point") }
+      let coords = raw.map { $0 / scale }
+      guard coords[0] >= 0, coords[0] < b.width, coords[1] >= 0, coords[1] < b.height
       else { throw Failure("bad_point") }
       return CGPoint(x: b.minX + coords[0], y: b.minY + coords[1])
     }
-    let start = try point("at")
-    let end = drag ? try point("to") : start
+    let start = try point("at", "px")
+    let end = drag ? try point("to", "toPx") : start
     func event(_ kind: CGEventType, _ pt: CGPoint) throws {
       guard
         let mouse = CGEvent(
@@ -382,6 +387,10 @@ func inputCounts() -> [UInt32] {
       guard let win = main else { throw Failure("no_window") }
       return ["nodes": try tree(win).map { $0.1 }]
     }
+    if op == "capture" {
+      guard let win = main else { throw Failure("no_window") }
+      return try capture(try windowID(win, pid: app.processIdentifier), req)
+    }
     try check()
     switch op {
     case "pin":
@@ -483,11 +492,12 @@ func inputCounts() -> [UInt32] {
       macctl windows                    every app's windows, front to back, with the IDs --background takes
       macctl BUNDLE [--pid N] [status|tree|activate]
       macctl BUNDLE [--pid N] --background WINDOW_ID [--allow-focus-change] [status|tree]
-      Background ops: status, tree, press (match, optional within), compose/clear (match, text, ready),
+      Background ops: status, tree, capture (path), press (match, optional within), compose/clear (match, text, ready),
                             Numbers select (cell), scroll (fraction).
       Without a verb: one JSON object per line on stdin. Stops at the first error.
       Ops: status, tree, activate, pin, press/focus (match), key (key), click (at),
-           drag (at,to), paste (text or files), copy. Default mode requires the frontmost app for input;
+           drag (at,to), paste (text or files), copy, capture (path). click and drag take "px" and
+           "toPx", pixels of a capture, in place of "at" and "to". Default mode requires the frontmost app for input;
            click and drag with "restore":true bring it forward for the input, then put back the pointer
            and the previous front app; not within "idle" seconds (default 3) of the person's input.
       """)

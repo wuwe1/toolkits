@@ -33,11 +33,14 @@ EOF_JSON
 | tree | | Main window AX roles, identifiers, titles and frames in depth-first order, up to 2,000 nodes and depth 64 |
 | press, focus | `"match":{"role":"AXButton","title":"Save"}` | Exact unique AX match on role, identifier or title, combined with AND |
 | key | `"key":"cmd+shift+s"` | Physical US keys, cmd/ctrl/opt/shift, arrows, enter, tab, escape, space, delete |
-| click, drag | `"at":[40,80]`, also `"to":[50,120]` for drag, optional `"restore":true` and `"idle":3` | Points from top left of main window, including title bar |
+| click, drag | `"at":[40,80]`, also `"to":[50,120]` for drag, optional `"restore":true` and `"idle":3` | Points from top left of main window, including title bar; `"px"` and `"toPx"` take pixels of a capture instead |
 | paste | `"text":"hello"` or `"files":["/absolute/path"]` | Temporarily put text or file URLs on the pasteboard and press Cmd+V |
 | copy | | Cmd+C, returning copied flag, item count, text and file paths |
+| capture | `"path":"/absolute/shot.png"` | PNG of the main window, covered or not, without shadow or pointer; returns CG window ID, pixel size and scale |
 
 Actions require the target in front. Supply `"requireWindow":{"x":0,"y":20,"width":400,"height":300}` with an input operation to require that exact window frame to exist, for example before pressing Return inside a search panel. Read the actual frame from status. The guard checks presence, not the meaning of a panel.
+
+Capture needs Screen Recording and uses ScreenCaptureKit, since the CG window capture call is obsolete from macOS 15. The image is at the window's display scale, so its pixels divided by `scale` are the points `at` takes; `px` does that division with the scale of the display the window is on when the click happens. When a process that used ScreenCaptureKit exits, macOS may stop the ScreenCaptureKit streams of other processes of the same app, the terminal: peek's mirrors have gone dark that way. The background session captures its window too.
 
 ## Borrowing the front
 

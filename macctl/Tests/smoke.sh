@@ -10,6 +10,7 @@ cleanup() {
     rm -rf "$tmp"
 }
 trap cleanup EXIT
+trap 'echo "macctl smoke failed at line $LINENO" >&2' ERR
 mkdir -p "$tmp/Probe.app/Contents/MacOS"
 cp Info.plist "$tmp/Probe.app/Contents/"
 /usr/bin/xcrun swiftc -swift-version 6 -warnings-as-errors Probe.swift -o "$tmp/Probe.app/Contents/MacOS/Probe"
@@ -29,6 +30,17 @@ w = mine[0]
 assert w["bundle"] == "local.macctl.probe" and w["title"] == "Test macctl" and w["onScreen"], w
 assert [w[k] for k in ("x", "y", "width", "height")] == [frame[k] for k in ("x", "y", "width", "height")], w
 print(w["id"])' "[$pid, $(tool status | python3 -c 'import json, sys; print(json.dumps(json.load(sys.stdin)["result"]["main"]))')]"
+}
+# capture: a PNG of the window at the display's pixel scale, in points times scale. Prints the scale.
+capture() {
+    python3 -c '
+import json, subprocess, sys
+shot, frame = json.loads(sys.argv[1])["result"], json.loads(sys.argv[2])["result"]
+frame = frame.get("frame") or frame["main"]
+sips = subprocess.run(["sips", "-g", "pixelWidth", "-g", "pixelHeight", shot["path"]], capture_output=True, text=True)
+size = [int(line.split()[-1]) for line in sips.stdout.splitlines()[1:]]
+assert size == [shot["width"], shot["height"]] == [round(frame["width"] * shot["scale"]), round(frame["height"] * shot["scale"])], (shot, frame, size)
+print(shot["scale"])' "$1" "$2"
 }
 if "$binary" windows local.macctl.probe > "$tmp/result"; then exit 1; fi
 grep -q '"error":"usage"' "$tmp/result"
@@ -70,6 +82,10 @@ $compose
 {"op":"status"}
 EOF
     grep -q '^submitted 本地测试$' "$tmp/log"
+    shot=$(echo "{\"op\":\"capture\",\"path\":\"$tmp/back.png\"}" | background)
+    echo "$shot" | grep -q "\"window\":$id"
+    capture "$shot" "$(background status)" > /dev/null
+    background status | grep -q '"front":false'
     echo "macctl background smoke passed"
     exit
 fi
@@ -142,4 +158,21 @@ test "$start" = "$("$tmp/person")"
 test "$(clicks)" -eq $((expected + 2))
 if echo '{"op":"key","key":"a","restore":true}' | tool > "$tmp/result"; then exit 1; fi
 grep -q '"error":"bad_restore"' "$tmp/result"
+
+# capture, then click the checkbox by its pixels in that capture.
+tool activate | grep -q '"front":true'
+shot=$(echo "{\"op\":\"capture\",\"path\":\"$tmp/front.png\"}" | tool)
+scale=$(capture "$shot" "$(tool status)")
+px=$(python3 -c 'import json, sys; print(json.dumps([v * float(sys.argv[2]) for v in json.loads(sys.argv[1])]))' "$at" "$scale")
+echo "{\"op\":\"click\",\"px\":$px}" | tool | grep -q '"ok":true'
+test "$(clicks)" -eq $((expected + 3))
+for bad in '{"op":"capture","path":"front.png"}' '{"op":"capture","path":"/nonexistent/front.png"}'; do
+    if echo "$bad" | tool > "$tmp/result"; then exit 1; fi
+    grep -q '"error":"bad_path"' "$tmp/result"
+done
+for bad in "{\"op\":\"click\",\"at\":$at,\"px\":$px}" '{"op":"click","px":[100000,10]}'; do
+    if echo "$bad" | tool > "$tmp/result"; then exit 1; fi
+    grep -q '"error":"bad_point"' "$tmp/result"
+done
+test "$(clicks)" -eq $((expected + 3))
 echo "macctl smoke passed"

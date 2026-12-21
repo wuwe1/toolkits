@@ -107,6 +107,7 @@ private struct Identity: Equatable {
     case "status":
       return ["window": id, "pid": target.app.processIdentifier, "front": false, "frame": frameInfo(window)]
     case "tree": return ["nodes": try tree(window).map { $0.1 }]
+    case "capture": return try capture(id, req)
     case "compose", "clear":
       let clearing = op == "clear"
       guard let text = req["text"] as? String, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
