@@ -130,6 +130,18 @@ if background {
   more.addItem(withTitle: "Deep", action: #selector(Receiver.menuDeep), keyEquivalent: "").target = receiver
   field.target = receiver
   field.action = #selector(Receiver.confirm)
+  let spare = NSWindow(
+    contentRect: NSRect(x: 160, y: 400, width: 240, height: 120),
+    styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+  spare.title = "Spare"
+  spare.isReleasedWhenClosed = false
+  for (name, what) in [
+    (NSWindow.didMiniaturizeNotification, "minimized"), (NSWindow.didDeminiaturizeNotification, "restored"),
+    (NSWindow.willCloseNotification, "closed"),
+  ] {
+    NotificationCenter.default.addObserver(forName: name, object: spare, queue: .main) { _ in log("spare \(what)") }
+  }
+  spare.orderFront(nil)
   let later = NSButton(title: "Later", target: receiver, action: #selector(Receiver.later))
   later.frame = NSRect(x: 112, y: 8, width: 100, height: 31)
   window.contentView?.addSubview(later)

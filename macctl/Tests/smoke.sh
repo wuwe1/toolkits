@@ -32,7 +32,7 @@ window_id() {
     "$binary" windows | python3 -c '
 import json, sys
 result, (pid, frame) = json.load(sys.stdin)["result"], json.loads(sys.argv[1])
-mine = [w for w in result["windows"] if w["pid"] == pid]
+mine = [w for w in result["windows"] if w["pid"] == pid and w["title"] != "Spare"]
 assert result["titles"] and len(mine) == 1, mine
 w = mine[0]
 assert w["bundle"] == "local.macctl.probe" and w["title"] == "Test macctl" and w["onScreen"], w
@@ -359,4 +359,33 @@ for bad in "{\"op\":\"click\",\"at\":$at,\"px\":$px}" '{"op":"click","px":[10000
     grep -q '"error":"bad_point"' "$tmp/result"
 done
 test "$(clicks)" -eq $((expected + 3))
+
+# window: Probe's Spare window moves, resizes, minimizes, comes back and closes, as CG and Probe see it.
+spare() {
+    "$binary" windows | python3 -c '
+import json, sys
+found = [w for w in json.load(sys.stdin)["result"]["windows"] if w["pid"] == int(sys.argv[1]) and w["title"] == "Spare"]
+for w in found:
+    print(*(round(w[k]) for k in ("x", "y", "width", "height")), "on" if w["onScreen"] else "off")
+if not found:
+    print("gone")' "$pid"
+}
+echo '{"op":"window","title":"Spare","move":[300,200]}' | tool | grep -q '"x":300,"y":200'
+echo '{"op":"window","title":"Spare","size":[320,180]}' | tool | grep -q '"height":180,"width":320'
+test "$(spare)" = "300 200 320 180 on"
+echo '{"op":"window","title":"Spare","minimize":true}' | tool | grep -q '"minimized":true'
+test "$(spare)" = "300 200 320 180 off"
+echo '{"op":"window","title":"Spare","minimize":false}' | tool | grep -q '"minimized":false'
+test "$(spare)" = "300 200 320 180 on"
+echo '{"op":"window","title":"Spare","close":true}' | tool | grep -q '"closed":true'
+case "$(spare)" in gone | *off) ;; *) exit 1 ;; esac  # the window server may keep it off screen
+tool status | python3 -c 'import json, sys; assert len(json.load(sys.stdin)["result"]["windows"]) == 1'
+test "$(grep '^spare ' "$tmp/log" | tr '\n' ' ')" = "spare minimized spare restored spare closed "
+main=$(tool status | python3 -c 'import json, sys; print(json.load(sys.stdin)["result"]["main"])')
+for bad in 'not_writable:"size":[500,300]' 'not_writable:"minimize":true' 'window_not_found:"title":"Spare","close":true' \
+    'bad_window_op:"move":[1,2],"size":[3,4]' 'bad_window_op:"move":[1]' 'bad_window_op:"size":[0,10]' 'bad_window_op:'; do
+    if echo "{\"op\":\"window\",${bad#*:}}" | sed 's/,}/}/' | tool > "$tmp/result"; then exit 1; fi
+    grep -q "\"error\":\"${bad%%:*}\"" "$tmp/result"
+done
+test "$main" = "$(tool status | python3 -c 'import json, sys; print(json.load(sys.stdin)["result"]["main"])')"
 echo "macctl smoke passed"

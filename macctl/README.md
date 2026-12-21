@@ -35,6 +35,7 @@ EOF_JSON
 | wait | `"match":{...}`, `"until":"present"` or `"absent"`, or `"field":"value","equals":"Done"`; `"timeout":5` (up to 60) | Polls every 0.1 s for exactly one match, none, or one whose `get` field equals the value; returns seconds `waited`, or `wait_timeout` |
 | press, focus | `"match":{"role":"AXButton","title":"Save"}` | Exact unique AX match on role, identifier or title, combined with AND |
 | press | optional `"action":"AXIncrement"` | Another AX action instead of AXPress: AXShowMenu, AXIncrement, AXDecrement, AXRaise, AXConfirm or AXCancel, if the element lists it (`get` shows `actions`); returns the value read back |
+| window | one of `"move":[x,y]`, `"size":[w,h]`, `"minimize":true` or `false`, `"close":true`; optional `"title":"Name"` | The main window, or the app's one window with that title, through AX, in screen points from the top left; confirmed from the window server's frame. Needs no front |
 | menu | `"path":["File","Export…"]` | Press a menu bar item by its exact titles, without opening the menus; `menu_disabled` if the app has it disabled. The application menu's title is the app's name |
 | key | `"key":"cmd+shift+s"`, optional `"restore":true` | Physical US keys: letters, digits, ``- = [ ] \ ; ' , . / ` ``, f1–f12, arrows, home, end, pageup, pagedown, enter, tab, escape, space, delete, forwarddelete; cmd/ctrl/opt/shift |
 | click, drag | `"at":[40,80]`, also `"to":[50,120]` for drag, optional `"restore":true` and `"idle":3` | Points from top left of main window, including title bar; `"px"` and `"toPx"` take pixels of a capture instead |
@@ -49,6 +50,8 @@ EOF_JSON
 Actions require the target in front. Supply `"requireWindow":{"x":0,"y":20,"width":400,"height":300}` with an input operation to require that exact window frame to exist, for example before pressing Return inside a search panel. Read the actual frame from status. The guard checks presence, not the meaning of a panel.
 
 Capture needs Screen Recording and uses ScreenCaptureKit, since the CG window capture call is obsolete from macOS 15. The image is at the window's display scale, so its pixels divided by `scale` are the points `at` takes; `px` does that division with the scale of the display the window is on when the click happens. When a process that used ScreenCaptureKit exits, macOS may stop the ScreenCaptureKit streams of other processes of the same app, the terminal: peek's mirrors have gone dark that way. The background session captures its window too.
+
+AX takes a window change at once and reports the new frame while the window server is still animating, so a second change sent right after starts from a frame in passing. `window` therefore waits, up to 2 s, until the window server shows the requested frame (or the window off screen, back, or gone) and fails with `window_unconfirmed` or `close_unconfirmed` otherwise, for example when an app keeps a minimum size or asks to save first. Moving the pinned window updates the pin.
 
 ## Borrowing the front
 

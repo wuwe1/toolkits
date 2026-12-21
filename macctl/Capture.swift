@@ -29,12 +29,14 @@ private func shoot(_ id: CGWindowID, to url: URL) async throws -> Shot {
   return Shot(width: image.width, height: image.height, scale: Double(scale))
 }
 
-// The CG window ID of an AX window: public AX has none, so require one on-screen window of the
-// process with the same frame and title.
-@MainActor func windowID(_ window: AXUIElement, pid: pid_t) throws -> CGWindowID {
+// The CG window ID of an AX window: public AX has none, so require one window of the process with
+// the same frame and title, on screen unless asked otherwise.
+@MainActor func windowID(_ window: AXUIElement, pid: pid_t, onScreen: Bool = true) throws -> CGWindowID {
   let frame = try bounds(window)
   let title = attr(window, kAXTitleAttribute) as? String
-  let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [Object]
+  let rows =
+    CGWindowListCopyWindowInfo(
+      [onScreen ? .optionOnScreenOnly : .optionAll, .excludeDesktopElements], kCGNullWindowID) as? [Object]
   let ids = (rows ?? []).compactMap { row -> CGWindowID? in
     guard row[kCGWindowOwnerPID as String] as? pid_t == pid, row[kCGWindowLayer as String] as? Int == 0,
       let rect = row[kCGWindowBounds as String] as? NSDictionary, CGRect(dictionaryRepresentation: rect) == frame,
@@ -73,6 +75,16 @@ private func shoot(_ id: CGWindowID, to url: URL) async throws -> Shot {
     throw Failure("capture_failed")
   }
   return ["path": path, "window": id, "width": shot.width, "height": shot.height, "scale": shot.scale]
+}
+
+// The window's frame and whether it is on screen, as the window server has it now; nil once gone.
+// Asked for by its ID alone, the window server leaves out a window off screen.
+func windowState(_ id: CGWindowID) -> (frame: CGRect, onScreen: Bool)? {
+  let rows = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [Object] ?? []
+  guard let row = rows.first(where: { $0[kCGWindowNumber as String] as? CGWindowID == id }),
+    let rect = row[kCGWindowBounds as String] as? NSDictionary, let frame = CGRect(dictionaryRepresentation: rect)
+  else { return nil }
+  return (frame, row[kCGWindowIsOnscreen as String] as? Bool ?? false)
 }
 
 // Pixels per point on the display under the middle of the rectangle, as a capture of a window there.

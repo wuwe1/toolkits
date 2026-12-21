@@ -403,6 +403,83 @@ func inputCounts() -> [UInt32] {
     usleep(60000)
   }
 
+  // Move, resize, minimize, restore or close the main window or the one with a title. AX takes the
+  // change at once and reports it, while the window server animates it; so each is confirmed from
+  // the window server's frame, and the next change does not start from a frame in passing.
+  func manageWindow(_ req: Object) throws -> Object {
+    let actions = ["move", "size", "minimize", "close"].filter { req[$0] != nil }
+    guard actions.count == 1, let action = actions.first else { throw Failure("bad_window_op") }
+    let win: AXUIElement
+    if let raw = req["title"] {
+      guard let title = raw as? String else { throw Failure("bad_window_op") }
+      let found = windows.filter { attr($0, kAXTitleAttribute) as? String == title }
+      guard found.count == 1, let first = found.first else { throw Failure("window_not_found") }
+      win = first
+    } else {
+      guard let main else { throw Failure("no_window") }
+      win = main
+    }
+    let before = try bounds(win)
+    let id = try windowID(win, pid: app.processIdentifier, onScreen: false)
+    func set(_ name: String, _ value: CFTypeRef) throws {
+      var writable: DarwinBoolean = false
+      guard AXUIElementIsAttributeSettable(win, name as CFString, &writable) == .success, writable.boolValue
+      else { throw Failure("not_writable") }
+      try require(AXUIElementSetAttributeValue(win, name as CFString, value) == .success, "ax_write_failed")
+    }
+    func settled(_ done: ((frame: CGRect, onScreen: Bool)?) -> Bool) -> Bool {
+      for _ in 0..<40 where !done(windowState(id)) { usleep(50000) }
+      return done(windowState(id))
+    }
+    func near(_ a: CGRect, _ b: CGRect) -> Bool {
+      [a.minX - b.minX, a.minY - b.minY, a.width - b.width, a.height - b.height].allSatisfy { abs($0) <= 1 }
+    }
+    switch action {
+    case "move", "size":
+      guard let pair = req[action] as? [Double], pair.count == 2, pair.allSatisfy(\.isFinite),
+        action == "move" || pair.allSatisfy({ $0 > 0 })
+      else { throw Failure("bad_window_op") }
+      try require(attr(win, kAXMinimizedAttribute) as? Bool != true, "window_minimized")
+      var target = before
+      var value: AXValue?
+      if action == "move" {
+        target.origin = CGPoint(x: pair[0], y: pair[1])
+        value = AXValueCreate(.cgPoint, &target.origin)
+      } else {
+        target.size = CGSize(width: pair[0], height: pair[1])
+        value = AXValueCreate(.cgSize, &target.size)
+      }
+      guard let value else { throw Failure("bad_window_op") }
+      try set(action == "move" ? kAXPositionAttribute : kAXSizeAttribute, value)
+      let confirmed = settled { state in
+        guard let state, let now = try? bounds(win) else { return false }
+        return near(state.frame, target) && near(now, target)
+      }
+      if let pinned, CFEqual(pinned, win) { pinnedBounds = try? bounds(win) }
+      try require(confirmed, "window_unconfirmed")
+      return frameInfo(win)
+    case "minimize":
+      guard let minimized = req["minimize"] as? Bool else { throw Failure("bad_window_op") }
+      try set(kAXMinimizedAttribute, minimized as CFBoolean)
+      let confirmed = settled { state in
+        guard let state, attr(win, kAXMinimizedAttribute) as? Bool == minimized else { return false }
+        return minimized ? !state.onScreen : state.onScreen && near(state.frame, before)
+      }
+      try require(confirmed, "window_unconfirmed")
+      return ["minimized": minimized]
+    default:
+      try require(req["close"] as? Bool == true, "bad_window_op")
+      guard let button = element(win, kAXCloseButtonAttribute), attr(button, kAXEnabledAttribute) as? Bool == true
+      else { throw Failure("not_closable") }
+      try require(AXUIElementPerformAction(button, kAXPressAction as CFString) == .success, "ax_action_failed")
+      // An app may ask first, for example to save.
+      // A closed window may linger off screen in the window server.
+      let confirmed = settled { state in state?.onScreen != true && !windows.contains { CFEqual($0, win) } }
+      try require(confirmed, "close_unconfirmed")
+      return ["closed": true]
+    }
+  }
+
   // A menu bar item by its titles, pressed without opening the menus, so no shortcut is needed.
   func menu(_ raw: Any?) throws -> Object {
     guard let path = raw as? [String], path.count >= 2, !path.contains(where: \.isEmpty)
@@ -615,6 +692,9 @@ func inputCounts() -> [UInt32] {
     if op == "wait" {
       return try wait({ main }, req)
     }
+    if op == "window" {
+      return try manageWindow(req)
+    }
     if op == "capture" {
       guard let win = main else { throw Failure("no_window") }
       return try capture(try windowID(win, pid: app.processIdentifier), req)
@@ -748,7 +828,8 @@ func inputCounts() -> [UInt32] {
                       Numbers select (cell) and scroll (fraction).
       Without a verb: one JSON object per line on stdin. Stops at the first error.
       Ops: status, tree, activate, pin, get (match), wait (match, until or field and equals, timeout),
-           press (match, action), focus (match), menu (path), key (key), click (at or px, button,
+           press (match, action), focus (match), menu (path),
+           window (move, size, minimize or close; optional title), key (key), click (at or px, button,
            count, hold), drag (at or px, to or toPx), scroll (at or px, dx, dy; or match, fraction, axis), paste (text or files),
            type (text), copy, capture (path).
       Default mode requires the frontmost app for input. click, drag, scroll, key, paste and type with
