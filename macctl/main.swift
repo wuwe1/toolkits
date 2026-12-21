@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import os
 
 typealias Object = [String: Any]
 
@@ -689,6 +690,15 @@ func inputCounts() -> [UInt32] {
       guard let win = main else { throw Failure("no_window") }
       return details(try match(win, req))
     }
+    if op == "quit" {
+      guard let timeout = number(req["timeout"] ?? 10, 0...60) else { throw Failure("bad_timeout") }
+      // As Cmd+Q does: the app may ask to save, or refuse.
+      try require(app.terminate(), "quit_refused")
+      let deadline = Date(timeIntervalSinceNow: timeout)
+      while !app.isTerminated && Date() < deadline { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05)) }
+      try require(app.isTerminated, "quit_refused")
+      return ["quit": true]
+    }
     if op == "wait" {
       return try wait({ main }, req)
     }
@@ -788,6 +798,41 @@ func inputCounts() -> [UInt32] {
   }
 }
 
+// Opens the app unless it runs, without bringing it forward, and waits until it has finished
+// launching. Found by bundle ID, or at a path whose bundle has that ID.
+@MainActor func launch(_ bundle: String, path: String?) throws -> Object {
+  let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundle)
+  if let app = running.first {
+    try require(running.count == 1, "ambiguous_app")
+    return ["pid": app.processIdentifier, "launched": false]
+  }
+  let url: URL
+  if let path {
+    url = URL(fileURLWithPath: path)
+    guard path.hasPrefix("/"), url.pathExtension == "app", Bundle(url: url)?.bundleIdentifier == bundle
+    else { throw Failure("bad_app") }
+  } else {
+    guard let found = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) else {
+      throw Failure("not_installed")
+    }
+    url = found
+  }
+  let config = NSWorkspace.OpenConfiguration()
+  config.activates = false
+  let failed = OSAllocatedUnfairLock(initialState: false)
+  NSWorkspace.shared.openApplication(at: url, configuration: config) { _, error in
+    if error != nil { failed.withLock { $0 = true } }
+  }
+  let deadline = Date(timeIntervalSinceNow: 30)
+  while Date() < deadline && !failed.withLock({ $0 }) {
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
+    if let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first, app.isFinishedLaunching {
+      return ["pid": app.processIdentifier, "launched": true]
+    }
+  }
+  throw Failure(failed.withLock { $0 } ? "launch_failed" : "launch_timeout")
+}
+
 // Windows at the normal level of every app, front to back. CG sees windows the AX API cannot name,
 // and its window ID is what --background takes. Titles need Screen Recording. Off screen (minimized,
 // hidden, another Space) only titled ones: apps keep many untitled helper windows there.
@@ -821,7 +866,8 @@ func inputCounts() -> [UInt32] {
     print(
       """
       macctl windows                    every app's windows, front to back, with the IDs --background takes
-      macctl BUNDLE [--pid N] [status|tree|activate]
+      macctl BUNDLE launch [APP_PATH]   open the app unless it runs, without bringing it forward
+      macctl BUNDLE [--pid N] [status|tree|activate|quit]
       macctl BUNDLE [--pid N] --background WINDOW_ID [--allow-focus-change] [status|tree]
       Background ops: status, tree, get (match), wait, capture (path), press (match, optional within),
                       compose/clear (match, text, ready), scroll (match, fraction, axis),
@@ -829,7 +875,7 @@ func inputCounts() -> [UInt32] {
       Without a verb: one JSON object per line on stdin. Stops at the first error.
       Ops: status, tree, activate, pin, get (match), wait (match, until or field and equals, timeout),
            press (match, action), focus (match), menu (path),
-           window (move, size, minimize or close; optional title), key (key), click (at or px, button,
+           window (move, size, minimize or close; optional title), quit (timeout), key (key), click (at or px, button,
            count, hold), drag (at or px, to or toPx), scroll (at or px, dx, dy; or match, fraction, axis), paste (text or files),
            type (text), copy, capture (path).
       Default mode requires the frontmost app for input. click, drag, scroll, key, paste and type with
@@ -844,6 +890,11 @@ func inputCounts() -> [UInt32] {
     return
   }
   let bundle = args.removeFirst()
+  if args.first == "launch" {
+    try require(args.count <= 2, "usage")
+    emit(["ok": true, "result": try launch(bundle, path: args.count == 2 ? args[1] : nil)])
+    return
+  }
   var pid: Int32?
   if args.first == "--pid" {
     guard args.count >= 2, let id = Int32(args[1]), id > 0 else { throw Failure("bad_pid") }
@@ -866,7 +917,7 @@ func inputCounts() -> [UInt32] {
     return try target.run(req)
   }
   if !args.isEmpty {
-    try require(args.count == 1 && ["status", "tree", "activate"].contains(args[0]), "usage")
+    try require(args.count == 1 && ["status", "tree", "activate", "quit"].contains(args[0]), "usage")
     emit(["ok": true, "result": try perform(["op": args[0]])])
     return
   }

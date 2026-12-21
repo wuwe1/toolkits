@@ -23,7 +23,9 @@ EOF_JSON
 
 `macctl windows` lists every app's windows at the normal level, front to back: CG window ID, PID, bundle ID, app name, title, frame in screen points and whether it is on screen. Off screen (minimized, hidden or on another Space) it lists only titled windows, since apps keep many untitled helpers there. Titles need Screen Recording; `titles` says whether they could be read.
 
-`macctl BUNDLE [--pid N] [status|tree|activate]`. Without a verb, write one JSON object per line to stdin. Read one `{"ok":true,"result":{...}}` per request. The first error returns `{"ok":false,"error":"code"}` and exits 1. EOF closes the session. Do not feed untrusted input directly to this program.
+`macctl BUNDLE launch [/path/App.app]` opens the app unless it already runs, without bringing it forward, and waits until it has finished launching; it reports the PID and whether it launched it. LaunchServices finds the app by bundle ID, but not one in a temporary folder: name its path then, and its bundle ID must match. `quit`, as a verb or an op with an optional `"timeout"` (default 10 s), asks the app to quit as Cmd+Q does and waits for it to exit; an app that asks to save or refuses gives `quit_refused` and keeps running.
+
+`macctl BUNDLE [--pid N] [status|tree|activate|quit]`. Without a verb, write one JSON object per line to stdin. Read one `{"ok":true,"result":{...}}` per request. The first error returns `{"ok":false,"error":"code"}` and exits 1. EOF closes the session. Do not feed untrusted input directly to this program.
 
 | op | Arguments | Behavior |
 |---|---|---|

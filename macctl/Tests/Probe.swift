@@ -48,6 +48,18 @@ final class Page: NSView {
   override var isFlipped: Bool { true }
 }
 
+// Refuses to quit while its field says "keep", as an app with unsaved work asks first.
+final class Delegate: NSObject, NSApplicationDelegate {
+  func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    guard field.stringValue != "keep" else {
+      log("quit refused")
+      return .terminateCancel
+    }
+    log("quit")
+    return .terminateNow
+  }
+}
+
 let app = NSApplication.shared
 let background = CommandLine.arguments.contains("--background")
 app.setActivationPolicy(background ? .accessory : .regular)
@@ -93,6 +105,8 @@ let scrolled = NotificationCenter.default.addObserver(
   MainActor.assumeIsolated { log("scrolled \(Int(scroller.contentView.bounds.minY))") }
 }
 let receiver = Receiver(field)
+let delegate = Delegate()
+app.delegate = delegate
 field.delegate = receiver
 let keys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
   log("key \(event.keyCode)")

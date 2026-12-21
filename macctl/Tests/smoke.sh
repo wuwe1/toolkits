@@ -388,4 +388,43 @@ for bad in 'not_writable:"size":[500,300]' 'not_writable:"minimize":true' 'windo
     grep -q "\"error\":\"${bad%%:*}\"" "$tmp/result"
 done
 test "$main" = "$(tool status | python3 -c 'import json, sys; print(json.load(sys.stdin)["result"]["main"])')"
+
+# quit asks the app, which may refuse; launch opens it by bundle ID without bringing it forward.
+"$binary" local.macctl.probe launch | grep -q "\"launched\":false,\"pid\":$pid"
+if tool launch > "$tmp/result"; then exit 1; fi
+grep -q '"error":"usage"' "$tmp/result"
+if "$binary" local.macctl.missing launch > "$tmp/result"; then exit 1; fi
+grep -q '"error":"not_installed"' "$tmp/result"
+tool activate | grep -q '"front":true'
+tool > "$tmp/result" <<'EOF'
+{"op":"focus","match":{"identifier":"probe"}}
+{"op":"key","key":"cmd+a"}
+{"op":"type","text":"keep"}
+EOF
+if echo '{"op":"quit","timeout":1}' | tool > "$tmp/result"; then exit 1; fi
+grep -q '"error":"quit_refused"' "$tmp/result"
+grep -q '^quit refused$' "$tmp/log"
+kill -0 "$pid"
+if echo '{"op":"quit","timeout":61}' | tool > "$tmp/result"; then exit 1; fi
+grep -q '"error":"bad_timeout"' "$tmp/result"
+tool > "$tmp/result" <<'EOF'
+{"op":"key","key":"cmd+a"}
+{"op":"type","text":"done"}
+{"op":"quit"}
+EOF
+grep -q '"quit":true' "$tmp/result"
+grep -q '^quit$' "$tmp/log"
+if kill -0 "$pid" 2>/dev/null; then exit 1; fi
+# LaunchServices does not give out a bundle in a temporary folder by its ID, so name the path.
+if "$binary" local.macctl.other launch "$tmp/Probe.app" > "$tmp/result"; then exit 1; fi
+grep -q '"error":"bad_app"' "$tmp/result"
+pid=$("$binary" local.macctl.probe launch "$tmp/Probe.app" | python3 -c '
+import json, sys
+result = json.load(sys.stdin)["result"]
+assert result["launched"], result
+print(result["pid"])')
+kill -0 "$pid"
+tool status | grep -q '"front":false'
+"$binary" local.macctl.probe quit | grep -q '"quit":true'
+if kill -0 "$pid" 2>/dev/null; then exit 1; fi
 echo "macctl smoke passed"
