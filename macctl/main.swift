@@ -135,6 +135,17 @@ func shortcut(_ spec: String) throws -> (CGKeyCode, CGEventFlags) {
   return (code, flags)
 }
 
+// The kinds of input a person makes. macctl's own pointer events go through the HID state too and
+// count there; keyboard events posted to a PID do not.
+let personInput: [CGEventType] = [
+  .mouseMoved, .leftMouseDown, .rightMouseDown, .otherMouseDown, .leftMouseDragged, .rightMouseDragged, .keyDown,
+  .flagsChanged, .scrollWheel,
+]
+
+func inputCounts() -> [UInt32] {
+  personInput.map { CGEventSource.counterForEventType(.hidSystemState, eventType: $0) }
+}
+
 // Save every representation of every item. Never put old data over a newer copy.
 @MainActor func clipboard(_ body: (NSPasteboard, inout Int) throws -> Object) throws -> Object {
   let board = NSPasteboard.general
@@ -193,6 +204,26 @@ func shortcut(_ spec: String) throws -> (CGKeyCode, CGEventFlags) {
 
   var requiredWindow: Object?
 
+  // After macctl's own input: the HID counter of each input kind, and the uptime of the latest
+  // input of that kind before it, which was the person's.
+  var ownInput: [(count: UInt32, before: TimeInterval)] = []
+
+  // The uptime of the person's latest input of each kind. A counter that has not moved since
+  // macctl's own input keeps the time seen before that input.
+  func lastPersonInput() -> [TimeInterval] {
+    let now = ProcessInfo.processInfo.systemUptime
+    return zip(personInput, inputCounts()).enumerated().map { i, kind in
+      if i < ownInput.count, ownInput[i].count == kind.1 { return ownInput[i].before }
+      return now - CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: kind.0)
+    }
+  }
+
+  func postingInput<T>(_ body: () throws -> T) rethrows -> T {
+    let before = lastPersonInput()
+    defer { ownInput = zip(inputCounts(), before).map { (count: $0, before: $1) } }
+    return try body()
+  }
+
   func check() throws {
     try require(front, "focus_lost")
     if let expected = requiredWindow {
@@ -223,6 +254,10 @@ func shortcut(_ spec: String) throws -> (CGKeyCode, CGEventFlags) {
   }
 
   func pointer(_ req: Object, drag: Bool) throws {
+    try postingInput { try pointerEvents(req, drag: drag) }
+  }
+
+  private func pointerEvents(_ req: Object, drag: Bool) throws {
     guard let win = main else { throw Failure("no_window") }
     let b = try bounds(win)
     func point(_ name: String) throws -> CGPoint {
@@ -267,8 +302,18 @@ func shortcut(_ spec: String) throws -> (CGKeyCode, CGEventFlags) {
 
   // Some windows take only real pointer events while their app is in front, iPhone Mirroring among
   // them: pointer events posted to the process reach it with no effect. So bring the app forward
-  // for the input alone, then put the pointer and the previous front app back.
-  func borrowingFront(_ input: () throws -> Void) throws -> Object {
+  // for the input alone, then put the pointer and the previous front app back. Not while the person
+  // is at work: their next key or click would land in the borrowed app.
+  func borrowingFront(idle: Double, _ input: () throws -> Void) throws -> Object {
+    let now = ProcessInfo.processInfo.systemUptime
+    let quiet = now - (lastPersonInput().max() ?? 0)
+    try require(quiet >= idle, "user_active")
+    var reply = try postingInput { try borrowed(input) }
+    reply["personIdle"] = (quiet * 100).rounded() / 100
+    return reply
+  }
+
+  private func borrowed(_ input: () throws -> Void) throws -> Object {
     guard let pointer = CGEvent(source: nil)?.location else { throw Failure("pointer_unknown") }
     let previous = NSWorkspace.shared.frontmostApplication
     let wasFront = front
@@ -297,14 +342,22 @@ func shortcut(_ spec: String) throws -> (CGKeyCode, CGEventFlags) {
     guard let op = req["op"] as? String else { throw Failure("bad_request") }
     if let restore = req["restore"] {
       guard let restore = restore as? Bool, ["click", "drag"].contains(op) else { throw Failure("bad_restore") }
+      var idle = 3.0
+      if let raw = req["idle"] {
+        guard restore, let number = raw as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
+          (0...60).contains(number.doubleValue)
+        else { throw Failure("bad_idle") }
+        idle = number.doubleValue
+      }
       if restore {
         try require(AXIsProcessTrusted(), "accessibility_required")
-        return try borrowingFront {
+        return try borrowingFront(idle: idle) {
           try check()
           try pointer(req, drag: op == "drag")
         }
       }
     }
+    try require(req["idle"] == nil, "bad_idle")
     if req["requireWindow"] != nil {
       guard let frame = req["requireWindow"] as? Object, frame.count == 4
       else { throw Failure("bad_frame") }
@@ -408,7 +461,7 @@ func shortcut(_ spec: String) throws -> (CGKeyCode, CGEventFlags) {
       Ops: status, tree, activate, pin, press/focus (match), key (key), click (at),
            drag (at,to), paste (text or files), copy. Default mode requires the frontmost app for input;
            click and drag with "restore":true bring it forward for the input, then put back the pointer
-           and the previous front app.
+           and the previous front app; not within "idle" seconds (default 3) of the person's input.
       """)
     return
   }

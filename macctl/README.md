@@ -31,7 +31,7 @@ EOF_JSON
 | tree | | Main window AX roles, identifiers, titles and frames in depth-first order, up to 2,000 nodes and depth 64 |
 | press, focus | `"match":{"role":"AXButton","title":"Save"}` | Exact unique AX match on role, identifier or title, combined with AND |
 | key | `"key":"cmd+shift+s"` | Physical US keys, cmd/ctrl/opt/shift, arrows, enter, tab, escape, space, delete |
-| click, drag | `"at":[40,80]`, also `"to":[50,120]` for drag, optional `"restore":true` | Points from top left of main window, including title bar |
+| click, drag | `"at":[40,80]`, also `"to":[50,120]` for drag, optional `"restore":true` and `"idle":3` | Points from top left of main window, including title bar |
 | paste | `"text":"hello"` or `"files":["/absolute/path"]` | Temporarily put text or file URLs on the pasteboard and press Cmd+V |
 | copy | | Cmd+C, returning copied flag, item count, text and file paths |
 
@@ -46,6 +46,8 @@ echo '{"op":"click","at":[174,650],"restore":true}' | macctl com.apple.ScreenCon
 ```
 
 For about half a second the target has the keyboard focus and the pointer: a key or a click from the person in that time goes to it. The pointer goes back to where it was when the input began, so a move during that time is undone. The previous app gets the front back, not necessarily the same window or field.
+
+So a borrow first asks the HID state when the person last moved or clicked the pointer, scrolled or pressed a key, and refuses with `user_active` if that was less than `idle` seconds ago (default 3, enough for an ordinary pause in typing; 0 skips the check). The reply reports it as `personIdle`. macctl's own pointer events count in that state too; a counter that has not moved since macctl's own input in the same session keeps the time seen before it, so a sequence does not refuse itself. Input from the person during macctl's own input is taken for macctl's, and a separate macctl process does not know the previous one's input.
 
 ## Boundaries
 

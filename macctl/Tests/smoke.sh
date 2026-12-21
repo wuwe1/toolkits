@@ -13,6 +13,7 @@ trap cleanup EXIT
 mkdir -p "$tmp/Probe.app/Contents/MacOS"
 cp Info.plist "$tmp/Probe.app/Contents/"
 /usr/bin/xcrun swiftc -swift-version 6 -warnings-as-errors Probe.swift -o "$tmp/Probe.app/Contents/MacOS/Probe"
+/usr/bin/xcrun swiftc -swift-version 6 -warnings-as-errors Person.swift -o "$tmp/person"
 "$tmp/Probe.app/Contents/MacOS/Probe" "${2:-}" > "$tmp/log" &
 pid=$!
 sleep .6
@@ -90,14 +91,39 @@ import json, sys
 nodes = json.load(sys.stdin)["result"]["nodes"]
 box = next(n for n in nodes if n.get("role") == "AXCheckBox" and n.get("title") == "Finish")
 print(json.dumps([box["x"] + box["width"] / 2 - nodes[0]["x"], box["y"] + box["height"] / 2 - nodes[0]["y"]]))')
-pointer() { swift -e 'import CoreGraphics; let p = CGEvent(source: nil)!.location; print(Int(p.x), Int(p.y))'; }
-start=$(pointer)
-echo "{\"op\":\"click\",\"at\":$at,\"restore\":true}" | tool > "$tmp/result"
+clicks() { grep -c '^clicked Finish$' "$tmp/log"; }
+test "$(clicks)" -eq 1  # press above
+click="{\"op\":\"click\",\"at\":$at,\"restore\":true"
+
+# user_active: input from someone else a moment ago means the person is at work. Nothing is borrowed.
+"$tmp/person" nudge
+if echo "$click}" | tool > "$tmp/result"; then exit 1; fi
+grep -q '"error":"user_active"' "$tmp/result"
+test "$(clicks)" -eq 1
+"$binary" local.macctl.probe --pid "$other" status | grep -q '"front":true'
+if echo "$click,\"idle\":-1}" | tool > "$tmp/result"; then exit 1; fi
+grep -q '"error":"bad_idle"' "$tmp/result"
+if echo '{"op":"key","key":"a","idle":1}' | tool > "$tmp/result"; then exit 1; fi
+grep -q '"error":"bad_idle"' "$tmp/result"
+
+# macctl's own click a moment ago is not the person's: the second borrow goes ahead. A real
+# person moving the pointer meanwhile also refuses it, so try again a few times.
+expected=1
+for attempt in 1 2 3; do
+    sleep 2
+    start=$("$tmp/person")
+    if tool > "$tmp/result" <<EOF
+$click,"idle":0}
+$click,"idle":2}
+EOF
+    then break; fi
+    grep -q '"error":"user_active"' "$tmp/result"
+    expected=$((expected + 1))
+done
 kill "$other"
-grep -q '"borrowed":true' "$tmp/result"
-grep -q '"frontRestored":true' "$tmp/result"
-test "$start" = "$(pointer)"
-test "$(grep -c '^clicked Finish$' "$tmp/log")" -eq 2  # press above, then this click
+test "$(grep -c '"borrowed":true,"frontRestored":true' "$tmp/result")" -eq 2
+test "$start" = "$("$tmp/person")"
+test "$(clicks)" -eq $((expected + 2))
 if echo '{"op":"key","key":"a","restore":true}' | tool > "$tmp/result"; then exit 1; fi
 grep -q '"error":"bad_restore"' "$tmp/result"
 echo "macctl smoke passed"
