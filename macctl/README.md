@@ -21,6 +21,8 @@ EOF_JSON
 
 ## Protocol
 
+`macctl windows` lists every app's windows at the normal level, front to back: CG window ID, PID, bundle ID, app name, title, frame in screen points and whether it is on screen. Off screen (minimized, hidden or on another Space) it lists only titled windows, since apps keep many untitled helpers there. Titles need Screen Recording; `titles` says whether they could be read.
+
 `macctl BUNDLE [--pid N] [status|tree|activate]`. Without a verb, write one JSON object per line to stdin. Read one `{"ok":true,"result":{...}}` per request. The first error returns `{"ok":false,"error":"code"}` and exits 1. EOF closes the session. Do not feed untrusted input directly to this program.
 
 | op | Arguments | Behavior |
@@ -57,7 +59,7 @@ Run `macctl/Tests/smoke.sh result-macctl/bin/macctl` on a Mac with Xcode. This i
 
 ## Background windows
 
-Use `peek list` to get a window's numeric ID and bundle ID. The window may be covered. Keep it on the current Space, with a different app in front. This mode needs both Accessibility and Screen Recording permission to match the CG window to exactly one AX window by owner, title and frame.
+Use `macctl windows` to get a window's numeric ID and bundle ID. The window may be covered. Keep it on the current Space, with a different app in front. This mode needs both Accessibility and Screen Recording permission to match the CG window to exactly one AX window by owner, title and frame.
 
 ```sh
 macctl com.apple.iWork.Numbers --background "$WINDOW_ID" <<'JSON'

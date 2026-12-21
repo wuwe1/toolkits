@@ -448,11 +448,39 @@ func inputCounts() -> [UInt32] {
   }
 }
 
+// Windows at the normal level of every app, front to back. CG sees windows the AX API cannot name,
+// and its window ID is what --background takes. Titles need Screen Recording. Off screen (minimized,
+// hidden, another Space) only titled ones: apps keep many untitled helper windows there.
+@MainActor func windowList() -> Object {
+  var bundles: [pid_t: String] = [:]
+  let rows = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [Object] ?? []
+  let windows: [Object] = rows.compactMap { row in
+    guard row[kCGWindowLayer as String] as? Int == 0, let id = row[kCGWindowNumber as String] as? UInt32,
+      let pid = row[kCGWindowOwnerPID as String] as? pid_t,
+      let rect = row[kCGWindowBounds as String] as? NSDictionary,
+      let frame = CGRect(dictionaryRepresentation: rect)
+    else { return nil }
+    let title = row[kCGWindowName as String] as? String ?? ""
+    let onScreen = row[kCGWindowIsOnscreen as String] as? Bool ?? false
+    guard onScreen || !title.isEmpty else { return nil }
+    var window: Object = [
+      "id": id, "pid": pid, "x": frame.minX, "y": frame.minY, "width": frame.width, "height": frame.height,
+      "onScreen": onScreen, "title": title,
+    ]
+    if bundles[pid] == nil { bundles[pid] = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? "" }
+    if let bundle = bundles[pid], !bundle.isEmpty { window["bundle"] = bundle }
+    if let app = row[kCGWindowOwnerName as String] as? String { window["app"] = app }
+    return window
+  }
+  return ["windows": windows, "titles": CGPreflightScreenCaptureAccess()]
+}
+
 @MainActor func run() throws {
   var args = Array(CommandLine.arguments.dropFirst())
   if args.isEmpty || args == ["--help"] {
     print(
       """
+      macctl windows                    every app's windows, front to back, with the IDs --background takes
       macctl BUNDLE [--pid N] [status|tree|activate]
       macctl BUNDLE [--pid N] --background WINDOW_ID [--allow-focus-change] [status|tree]
       Background ops: status, tree, press (match, optional within), compose/clear (match, text, ready),
@@ -463,6 +491,11 @@ func inputCounts() -> [UInt32] {
            click and drag with "restore":true bring it forward for the input, then put back the pointer
            and the previous front app; not within "idle" seconds (default 3) of the person's input.
       """)
+    return
+  }
+  if args.first == "windows" {
+    try require(args.count == 1, "usage")
+    emit(["ok": true, "result": windowList()])
     return
   }
   let bundle = args.removeFirst()

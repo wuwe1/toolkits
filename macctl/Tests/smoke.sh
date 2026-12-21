@@ -18,8 +18,23 @@ cp Info.plist "$tmp/Probe.app/Contents/"
 pid=$!
 sleep .6
 tool() { "$binary" local.macctl.probe --pid "$pid" "$@"; }
+# windows: Probe's window among every app's, by its CG ID, owner and frame. Prints the ID.
+window_id() {
+    "$binary" windows | python3 -c '
+import json, sys
+result, (pid, frame) = json.load(sys.stdin)["result"], json.loads(sys.argv[1])
+mine = [w for w in result["windows"] if w["pid"] == pid]
+assert result["titles"] and len(mine) == 1, mine
+w = mine[0]
+assert w["bundle"] == "local.macctl.probe" and w["title"] == "Test macctl" and w["onScreen"], w
+assert [w[k] for k in ("x", "y", "width", "height")] == [frame[k] for k in ("x", "y", "width", "height")], w
+print(w["id"])' "[$pid, $(tool status | python3 -c 'import json, sys; print(json.dumps(json.load(sys.stdin)["result"]["main"]))')]"
+}
+if "$binary" windows local.macctl.probe > "$tmp/result"; then exit 1; fi
+grep -q '"error":"usage"' "$tmp/result"
 if [[ "${2:-}" = --background ]]; then
     id=$(head -n 1 "$tmp/log")
+    test "$(window_id)" = "$id"
     background() { tool --background "$id" --allow-focus-change "$@"; }
     background status | grep -q '"front":false'
     if background > "$tmp/result" <<'EOF'
@@ -59,6 +74,7 @@ EOF
     exit
 fi
 tool activate | grep -q '"front":true'
+window_id > /dev/null
 tool tree | grep -q '"identifier":"probe"'
 before=$(pbpaste | shasum)
 tool > "$tmp/result" <<'EOF'
