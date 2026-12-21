@@ -7,6 +7,18 @@ func log(_ line: String) { FileHandle.standardOutput.write(Data("\(line)\n".utf8
   init(_ field: NSTextField) { self.field = field }
   func controlTextDidChange(_ note: Notification) { log("text \(field.stringValue)") }
   @objc func finish() { log("clicked Finish") }
+  // A label that shows up 0.6 s after the press and goes 0.6 s after that, for wait.
+  @objc func later() {
+    let label = NSTextField(labelWithString: "ready")
+    label.frame = NSRect(x: 220, y: 12, width: 80, height: 22)
+    label.identifier = NSUserInterfaceItemIdentifier("later")
+    Timer.scheduledTimer(withTimeInterval: 0.6, repeats: false) { _ in
+      MainActor.assumeIsolated { self.field.superview?.addSubview(label) }
+    }
+    Timer.scheduledTimer(withTimeInterval: 1.2, repeats: false) { _ in
+      MainActor.assumeIsolated { label.removeFromSuperview() }
+    }
+  }
   @objc func submit() {
     log("submitted \(field.stringValue)")
     field.window?.title = "Submitted"
@@ -93,6 +105,9 @@ if background {
 } else {
   button.target = receiver
   button.action = #selector(Receiver.finish)
+  let later = NSButton(title: "Later", target: receiver, action: #selector(Receiver.later))
+  later.frame = NSRect(x: 112, y: 8, width: 100, height: 31)
+  window.contentView?.addSubview(later)
   window.makeKeyAndOrderFront(nil)
 }
 app.run()

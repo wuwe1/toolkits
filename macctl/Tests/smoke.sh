@@ -81,7 +81,8 @@ EOF
     submit='{"op":"get","match":{"role":"AXButton","title":"Submit"}}'
     echo "$submit" | background | grep -q '"enabled":false'
     echo "$compose" | background | grep -q '"ready":true'
-    echo "$submit" | background | grep -q '"enabled":true'
+    echo '{"op":"wait","match":{"role":"AXButton","title":"Submit"},"field":"enabled","equals":true}' \
+        | background | grep -q '"waited":'
     echo '{"op":"get","match":{"identifier":"probe"}}' | background | grep -q '"value":"本地测试"'
     if echo "$compose" | background > "$tmp/result"; then exit 1; fi
     grep -q 'unexpected_button_state' "$tmp/result"
@@ -171,6 +172,27 @@ if echo '{"op":"get","match":{"name":"Finish"}}' | tool > "$tmp/result"; then ex
 grep -q '"error":"bad_match"' "$tmp/result"
 if echo '{"op":"get","match":{"title":"Missing"}}' | tool > "$tmp/result"; then exit 1; fi
 grep -q '"error":"match_not_unique"' "$tmp/result"
+
+# wait: Later shows a label 0.6 s after the press and takes it away 0.6 s after that.
+tool > "$tmp/result" <<'EOF'
+{"op":"press","match":{"role":"AXButton","title":"Later"}}
+{"op":"wait","match":{"identifier":"later"},"until":"present","timeout":3}
+{"op":"wait","match":{"identifier":"later"},"field":"value","equals":"ready","timeout":1}
+{"op":"wait","match":{"identifier":"later"},"until":"absent","timeout":3}
+EOF
+python3 -c '
+import json, sys
+_, shown, ready, gone = [json.loads(line)["result"] for line in open(sys.argv[1])]
+assert 0.4 < shown["waited"] < 1.5 and shown["element"]["value"] == "ready", shown
+assert ready["waited"] < 0.5 and gone["waited"] > 0.3, (ready, gone)' "$tmp/result"
+if echo '{"op":"wait","match":{"identifier":"later"},"until":"present","timeout":0.3}' | tool > "$tmp/result"; then exit 1; fi
+grep -q '"error":"wait_timeout"' "$tmp/result"
+for bad in '"until":"soon"' '"field":"color","equals":1' '"until":"present","equals":1' '"field":"value"'; do
+    if echo "{\"op\":\"wait\",\"match\":{\"identifier\":\"later\"},$bad}" | tool > "$tmp/result"; then exit 1; fi
+    grep -q '"error":"bad_wait"' "$tmp/result"
+done
+if echo '{"op":"wait","match":{"identifier":"later"},"until":"absent","timeout":61}' | tool > "$tmp/result"; then exit 1; fi
+grep -q '"error":"bad_timeout"' "$tmp/result"
 
 # Right click, double click, a press held 0.8 s, and 120 px of wheel down, as Probe receives them.
 pad=$(center identifier pad)

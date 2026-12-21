@@ -108,6 +108,7 @@ private struct Identity: Equatable {
       return ["window": id, "pid": target.app.processIdentifier, "front": false, "frame": frameInfo(window)]
     case "tree": return ["nodes": try tree(window, values: true).map { $0.1 }]
     case "get": return details(try match(window, req))
+    case "wait": return try wait({ window }, req)
     case "capture": return try capture(id, req)
     case "compose", "clear":
       let clearing = op == "clear"

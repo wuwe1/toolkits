@@ -130,12 +130,14 @@ struct Selector {
     self.fields = fields
   }
 
+  func all(_ root: AXUIElement) throws -> [AXUIElement] {
+    try tree(root).filter { entry in fields.allSatisfy { entry.1[$0.key] as? String == $0.value } }.map(\.0)
+  }
+
   func resolve(_ root: AXUIElement, optional: Bool = false) throws -> AXUIElement? {
-    let matches = try tree(root).filter { entry in
-      fields.allSatisfy { entry.1[$0.key] as? String == $0.value }
-    }
+    let matches = try all(root)
     if optional && matches.isEmpty { return nil }
-    guard matches.count == 1, let el = matches.first?.0 else { throw Failure("match_not_unique") }
+    guard matches.count == 1, let el = matches.first else { throw Failure("match_not_unique") }
     return el
   }
 
@@ -148,6 +150,45 @@ struct Selector {
 func match(_ win: AXUIElement, _ req: Object) throws -> AXUIElement {
   let scope = try req["within"].map { try Selector($0).unique(win) } ?? win
   return try Selector(req["match"]).unique(scope)
+}
+
+// Polls every 0.1 s until the match is present (exactly one), absent (none), or present with a
+// field of `get` equal to a value. A missing `within` scope counts as absent.
+@MainActor func wait(_ window: () -> AXUIElement?, _ req: Object) throws -> Object {
+  let selector = try Selector(req["match"])
+  let scope = try req["within"].map { try Selector($0) }
+  let until = req["until"] as? String
+  let field = req["field"] as? String
+  let fields = ["role", "subrole", "title", "identifier", "description", "value", "enabled", "selected", "focused"]
+  if let field {
+    guard fields.contains(field), until == nil, req["equals"] is String || req["equals"] is NSNumber
+    else { throw Failure("bad_wait") }
+  } else {
+    guard let until, ["present", "absent"].contains(until), req["equals"] == nil else { throw Failure("bad_wait") }
+  }
+  guard let timeout = number(req["timeout"] ?? 5, 0...60) else { throw Failure("bad_timeout") }
+  let start = Date()
+  while true {
+    var found: [AXUIElement] = []
+    if let win = window() {
+      let root = try scope.map { try $0.resolve(win, optional: true) } ?? win
+      if let root { found = try selector.all(root) }
+    }
+    let waited = ((Date().timeIntervalSince(start)) * 100).rounded() / 100
+    if until == "absent" && found.isEmpty { return ["waited": waited] }
+    if found.count == 1, let el = found.first {
+      let info = details(el)
+      if let field {
+        if let got = info[field] as? NSObject, let expected = req["equals"] as? NSObject, got.isEqual(expected) {
+          return ["waited": waited, "element": info]
+        }
+      } else if until == "present" {
+        return ["waited": waited, "element": info]
+      }
+    }
+    try require(Date().timeIntervalSince(start) < timeout, "wait_timeout")
+    usleep(100000)
+  }
 }
 
 // A JSON number in range; JSONSerialization gives booleans as NSNumber too.
@@ -518,6 +559,9 @@ func inputCounts() -> [UInt32] {
       guard let win = main else { throw Failure("no_window") }
       return details(try match(win, req))
     }
+    if op == "wait" {
+      return try wait({ main }, req)
+    }
     if op == "capture" {
       guard let win = main else { throw Failure("no_window") }
       return try capture(try windowID(win, pid: app.processIdentifier), req)
@@ -624,10 +668,11 @@ func inputCounts() -> [UInt32] {
       macctl windows                    every app's windows, front to back, with the IDs --background takes
       macctl BUNDLE [--pid N] [status|tree|activate]
       macctl BUNDLE [--pid N] --background WINDOW_ID [--allow-focus-change] [status|tree]
-      Background ops: status, tree, get (match), capture (path), press (match, optional within),
+      Background ops: status, tree, get (match), wait, capture (path), press (match, optional within),
                       compose/clear (match, text, ready), Numbers select (cell), scroll (fraction).
       Without a verb: one JSON object per line on stdin. Stops at the first error.
-      Ops: status, tree, activate, pin, get (match), press/focus (match), key (key), click (at or px, button,
+      Ops: status, tree, activate, pin, get (match), wait (match, until or field and equals, timeout),
+           press/focus (match), key (key), click (at or px, button,
            count, hold), drag (at or px, to or toPx), scroll (at or px, dx, dy), paste (text or files),
            type (text), copy, capture (path).
       Default mode requires the frontmost app for input. click, drag, scroll, key, paste and type with
