@@ -35,6 +35,7 @@ EOF_JSON
 | key | `"key":"cmd+shift+s"`, optional `"restore":true` | Physical US keys: letters, digits, ``- = [ ] \ ; ' , . / ` ``, f1–f12, arrows, home, end, pageup, pagedown, enter, tab, escape, space, delete, forwarddelete; cmd/ctrl/opt/shift |
 | click, drag | `"at":[40,80]`, also `"to":[50,120]` for drag, optional `"restore":true` and `"idle":3` | Points from top left of main window, including title bar; `"px"` and `"toPx"` take pixels of a capture instead |
 | paste | `"text":"hello"` or `"files":["/absolute/path"]`, optional `"restore":true` | Temporarily put text or file URLs on the pasteboard and press Cmd+V |
+| type | `"text":"你好 👋"`, optional `"restore":true` | Unicode text on key events to the PID, not through the pasteboard or the input source; no control characters, and no single character over the 20 UTF-16 units an event carries |
 | copy | | Cmd+C, returning copied flag, item count, text and file paths |
 | capture | `"path":"/absolute/shot.png"` | PNG of the main window, covered or not, without shadow or pointer; returns CG window ID, pixel size and scale |
 
@@ -44,7 +45,7 @@ Capture needs Screen Recording and uses ScreenCaptureKit, since the CG window ca
 
 ## Borrowing the front
 
-Some windows take only real pointer events while their app is in front. iPhone Mirroring is one: a pointer event posted to its process arrives and does nothing. With `"restore":true`, `click`, `drag`, `key` and `paste` bring the app forward for the input alone, then put back the pointer and the app that was in front, even after a failed check. The reply says whether the app was brought forward (`borrowed`) and whether the previous app is in front again (`frontRestored`).
+Some windows take only real pointer events while their app is in front. iPhone Mirroring is one: a pointer event posted to its process arrives and does nothing. With `"restore":true`, `click`, `drag`, `key`, `paste` and `type` bring the app forward for the input alone, then put back the pointer and the app that was in front, even after a failed check. The reply says whether the app was brought forward (`borrowed`) and whether the previous app is in front again (`frontRestored`).
 
 ```sh
 echo '{"op":"click","at":[174,650],"restore":true}' | macctl com.apple.ScreenContinuity
@@ -56,7 +57,7 @@ So a borrow first asks the HID state when the person last moved or clicked the p
 
 ## Boundaries
 
-Prefer a unique AX match. Custom controls may expose very little. Keyboard events target the PID. Pointer events and the pasteboard are shared with the desktop. Avoid concurrent input, overlays and clipboard managers during a sequence. Clipboard operations snapshot all readable representations up to 64 MiB and attempt restoration if the change count still matches. A concurrent copy during Cmd+C cannot reliably be distinguished from the requested copy. Window checks and input delivery are separate operations. A successful event cannot guarantee the app accepted it. A key is the physical key: the character it types depends on the current input source, and Cocoa text binds some keys to commands (Home scrolls rather than moving the caret, F5 completes a word). Validate results in the caller. Treat tree titles and copied data as private.
+Prefer a unique AX match. Custom controls may expose very little. Keyboard events target the PID. Pointer events and the pasteboard are shared with the desktop. Avoid concurrent input, overlays and clipboard managers during a sequence. Clipboard operations snapshot all readable representations up to 64 MiB and attempt restoration if the change count still matches. A concurrent copy during Cmd+C cannot reliably be distinguished from the requested copy. Window checks and input delivery are separate operations. A successful event cannot guarantee the app accepted it. A key is the physical key: the character it types depends on the current input source (`type` does not), and Cocoa text binds some keys to commands (Home scrolls rather than moving the caret, F5 completes a word). Validate results in the caller. Treat tree titles and copied data as private.
 
 Run `macctl/Tests/smoke.sh result-macctl/bin/macctl` on a Mac with Xcode. This interactive test opens a temporary AppKit window, checks control selection, paste/copy, clipboard text restoration and error handling, then closes the fixture.
 

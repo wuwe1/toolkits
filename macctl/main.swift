@@ -256,6 +256,40 @@ func inputCounts() -> [UInt32] {
     usleep(60000)
   }
 
+  // Text as Unicode strings on key events, past the keyboard layout and the pasteboard: any script
+  // or emoji, whatever the input source. An event carries at most 20 UTF-16 units, so whole
+  // characters go in chunks of up to that.
+  func type(_ text: Any?) throws {
+    guard let text = text as? String, !text.isEmpty,
+      !text.unicodeScalars.contains(where: { $0.properties.generalCategory == .control })
+    else { throw Failure("bad_text") }
+    var chunks: [[UniChar]] = []
+    for character in text {
+      let units = Array(String(character).utf16)
+      try require(units.count <= 20, "bad_text")
+      if let last = chunks.last, last.count + units.count <= 20 {
+        chunks[chunks.count - 1] += units
+      } else {
+        chunks.append(units)
+      }
+    }
+    for chunk in chunks {
+      try check()
+      guard let down = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true),
+        let up = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: false)
+      else { throw Failure("key_event") }
+      for event in [down, up] {
+        event.flags = []
+        event.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: chunk)
+      }
+      down.postToPid(app.processIdentifier)
+      usleep(8000)
+      up.postToPid(app.processIdentifier)
+      usleep(12000)
+    }
+    usleep(60000)
+  }
+
   func pointer(_ req: Object, drag: Bool) throws {
     try postingInput { try pointerEvents(req, drag: drag) }
   }
@@ -352,7 +386,7 @@ func inputCounts() -> [UInt32] {
     guard let op = req["op"] as? String else { throw Failure("bad_request") }
     var idle: Double?
     if let restore = req["restore"] {
-      guard let restore = restore as? Bool, ["click", "drag", "key", "paste"].contains(op)
+      guard let restore = restore as? Bool, ["click", "drag", "key", "paste", "type"].contains(op)
       else { throw Failure("bad_restore") }
       if restore { idle = 3 }
     }
@@ -414,6 +448,7 @@ func inputCounts() -> [UInt32] {
         : AXUIElementSetAttributeValue(el, kAXFocusedAttribute as CFString, kCFBooleanTrue)
       try require(err == .success, "ax_action_failed")
     case "key": try key(req["key"] as? String ?? "")
+    case "type": try type(req["text"])
     case "click", "drag": try pointer(req, drag: op == "drag")
     case "copy":
       return try clipboard { board, owned in
@@ -497,14 +532,14 @@ func inputCounts() -> [UInt32] {
       macctl windows                    every app's windows, front to back, with the IDs --background takes
       macctl BUNDLE [--pid N] [status|tree|activate]
       macctl BUNDLE [--pid N] --background WINDOW_ID [--allow-focus-change] [status|tree]
-      Background ops: status, tree, capture (path), press (match, optional within), compose/clear (match, text, ready),
-                            Numbers select (cell), scroll (fraction).
+      Background ops: status, tree, capture (path), press (match, optional within),
+                      compose/clear (match, text, ready), Numbers select (cell), scroll (fraction).
       Without a verb: one JSON object per line on stdin. Stops at the first error.
-      Ops: status, tree, activate, pin, press/focus (match), key (key), click (at),
-           drag (at,to), paste (text or files), copy, capture (path). click and drag take "px" and
-           "toPx", pixels of a capture, in place of "at" and "to". Default mode requires the frontmost app for input;
-           click, drag, key and paste with "restore":true bring it forward for the input, then put back the pointer
-           and the previous front app; not within "idle" seconds (default 3) of the person's input.
+      Ops: status, tree, activate, pin, press/focus (match), key (key), click (at or px),
+           drag (at or px, to or toPx), paste (text or files), type (text), copy, capture (path).
+      Default mode requires the frontmost app for input. click, drag, key, paste and type with
+      "restore":true bring it forward for the input, then put back the pointer and the previous
+      front app; not within "idle" seconds (default 3) of the person's input.
       """)
     return
   }

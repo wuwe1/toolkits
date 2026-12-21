@@ -126,6 +126,19 @@ grep -q '^text ab$' "$tmp/log"
 test "$(grep '^key ' "$tmp/log" | tail -n 12 | cut -d ' ' -f 2 | tr '\n' ' ')" = "123 117 122 96 111 115 119 116 121 44 50 42 "
 if echo '{"op":"key","key":"f13"}' | tool > "$tmp/result"; then exit 1; fi
 grep -q '"error":"bad_key"' "$tmp/result"
+
+# type: Unicode text on key events, whatever the input source, in chunks of whole characters.
+typed='中文 and emoji 👍🏽👨‍👩‍👧‍👦, typed past twenty UTF-16 units'
+tool > "$tmp/result" <<EOF
+{"op":"key","key":"cmd+a"}
+{"op":"type","text":"$typed"}
+EOF
+test "$(grep '^text ' "$tmp/log" | tail -n 1)" = "text $typed"
+for bad in '{"op":"type","text":"line\nbreak"}' '{"op":"type","text":""}' '{"op":"type"}'; do
+    if echo "$bad" | tool > "$tmp/result"; then exit 1; fi
+    grep -q '"error":"bad_text"' "$tmp/result"
+done
+test "$(grep '^text ' "$tmp/log" | tail -n 1)" = "text $typed"
 if tool > "$tmp/result" <<'EOF'
 {"op":"click","at":[-1,0]}
 {"op":"status"}
@@ -180,10 +193,11 @@ test "$start" = "$("$tmp/person")"
 tool > "$tmp/result" <<'EOF'
 {"op":"key","key":"f6","restore":true,"idle":0}
 {"op":"paste","text":"借用","restore":true,"idle":0}
+{"op":"type","text":"打字","restore":true,"idle":0}
 EOF
-test "$(grep -c '"borrowed":true,"frontRestored":true' "$tmp/result")" -eq 2
-test "$(grep '^key ' "$tmp/log" | tail -n 2 | head -n 1)" = "key 97"
-grep '^text ' "$tmp/log" | tail -n 1 | grep -q '借用$'
+test "$(grep -c '"borrowed":true,"frontRestored":true' "$tmp/result")" -eq 3
+grep -q '^key 97$' "$tmp/log"
+grep '^text ' "$tmp/log" | tail -n 1 | grep -q '借用打字$'
 test "$before" = "$(pbpaste | shasum)"
 "$binary" local.macctl.probe --pid "$other" status | grep -q '"front":true'
 kill "$other"
