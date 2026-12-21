@@ -6,11 +6,13 @@ binary=$(command -v "$1")
 cd "$(dirname "$0")"
 tmp=$(mktemp -d)
 cleanup() {
-    if [[ -n "${pid:-}" ]]; then kill "$pid" 2>/dev/null || true; fi
+    for started in "${pid:-}" "${other:-}"; do
+        if [[ -n "$started" ]]; then kill "$started" 2>/dev/null || true; fi
+    done
     rm -rf "$tmp"
 }
 trap cleanup EXIT
-trap 'echo "macctl smoke failed at line $LINENO" >&2' ERR
+trap 'echo "macctl smoke failed at line $LINENO: $(cat "$tmp/result" 2>/dev/null)" >&2' ERR
 mkdir -p "$tmp/Probe.app/Contents/MacOS"
 cp Info.plist "$tmp/Probe.app/Contents/"
 /usr/bin/xcrun swiftc -swift-version 6 -warnings-as-errors Probe.swift -o "$tmp/Probe.app/Contents/MacOS/Probe"
@@ -114,7 +116,7 @@ tool tree | grep -q '"identifier":"probe"'
 before=$(pbpaste | shasum)
 tool > "$tmp/result" <<'EOF'
 {"op":"pin"}
-{"op":"focus","match":{"role":"AXTextField"}}
+{"op":"focus","match":{"identifier":"probe"}}
 {"op":"click","at":[75,88]}
 {"op":"paste","text":"验证 Test 013"}
 {"op":"key","key":"cmd+a"}
@@ -241,6 +243,22 @@ for bad in 'menu_disabled:["Tools","Off"]' 'menu_not_found:["Tools","Missing"]' 
     grep -q "\"error\":\"${bad%%:*}\"" "$tmp/result"
 done
 test "$(grep -c '^menu ' "$tmp/log")" -eq 4  # opened and closed above, Log and Deep
+
+# A password field takes no keys, typed text or paste; once focus moves on, typing works again.
+echo '{"op":"focus","match":{"identifier":"secret"}}' | tool | grep -q '"ok":true'
+for bad in '{"op":"key","key":"a"}' '{"op":"type","text":"hunter2"}' '{"op":"paste","text":"hunter2"}' \
+    '{"op":"type","text":"hunter2","restore":true,"idle":0}'; do
+    if echo "$bad" | tool > "$tmp/result"; then exit 1; fi
+    grep -q '"error":"secure_field"' "$tmp/result"
+done
+if grep -q '^secret ' "$tmp/log"; then exit 1; fi
+test "$before" = "$(pbpaste | shasum)"
+tool > "$tmp/result" <<EOF
+{"op":"focus","match":{"identifier":"probe"}}
+{"op":"key","key":"cmd+a"}
+{"op":"type","text":"$typed"}
+EOF
+test "$(grep '^text ' "$tmp/log" | tail -n 1)" = "text $typed"
 
 # Right click, double click, a press held 0.8 s, and 120 px of wheel down, as Probe receives them.
 pad=$(center identifier pad)

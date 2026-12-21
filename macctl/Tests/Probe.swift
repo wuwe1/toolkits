@@ -5,7 +5,13 @@ func log(_ line: String) { FileHandle.standardOutput.write(Data("\(line)\n".utf8
 @MainActor final class Receiver: NSObject, NSTextFieldDelegate, NSMenuDelegate {
   let field: NSTextField
   init(_ field: NSTextField) { self.field = field }
-  func controlTextDidChange(_ note: Notification) { log("text \(field.stringValue)") }
+  func controlTextDidChange(_ note: Notification) {
+    if let secret = note.object as? NSSecureTextField {
+      log("secret \(secret.stringValue.count)")
+    } else {
+      log("text \(field.stringValue)")
+    }
+  }
   @objc func finish() { log("clicked Finish") }
   @objc func step(_ sender: NSStepper) { log("stepper \(sender.integerValue)") }
   @objc func inspect() { log("menu Inspect") }
@@ -156,6 +162,13 @@ if background {
     NotificationCenter.default.addObserver(forName: name, object: spare, queue: .main) { _ in log("spare \(what)") }
   }
   spare.orderFront(nil)
+  let secret = NSSecureTextField(frame: NSRect(x: 15, y: 100, width: 200, height: 24))
+  secret.identifier = NSUserInterfaceItemIdentifier("secret")
+  secret.delegate = receiver
+  window.contentView?.addSubview(secret)
+  // While the front app's password field has focus, macctl cannot bring another app forward; the
+  // borrowing tests hold a second Probe in front, so it starts in the plain field.
+  window.initialFirstResponder = field
   let later = NSButton(title: "Later", target: receiver, action: #selector(Receiver.later))
   later.frame = NSRect(x: 112, y: 8, width: 100, height: 31)
   window.contentView?.addSubview(later)

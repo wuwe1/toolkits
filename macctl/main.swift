@@ -356,9 +356,17 @@ func inputCounts() -> [UInt32] {
     }
   }
 
+  // Keys, typed text and pastes never go to a password field, as compose refuses one: what lands
+  // there is a secret the caller should not hold, and nothing reads it back.
+  func requireNotSecure() throws {
+    let focus = element(root, kAXFocusedUIElementAttribute)
+    try require(focus.map { attr($0, kAXSubroleAttribute) as? String } != "AXSecureTextField", "secure_field")
+  }
+
   func key(_ spec: String) throws {
     let (code, flags) = try shortcut(spec)
     try check()
+    try requireNotSecure()
     guard let down = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true),
       let up = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: false)
     else { throw Failure("key_event") }
@@ -389,6 +397,7 @@ func inputCounts() -> [UInt32] {
     }
     for chunk in chunks {
       try check()
+      try requireNotSecure()
       guard let down = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true),
         let up = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: false)
       else { throw Failure("key_event") }
