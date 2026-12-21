@@ -3,6 +3,7 @@ import AppKit
 @MainActor final class Receiver: NSObject {
   let field: NSTextField
   init(_ field: NSTextField) { self.field = field }
+  @objc func finish() { FileHandle.standardOutput.write(Data("clicked Finish\n".utf8)) }
   @objc func submit() {
     FileHandle.standardOutput.write(Data("submitted \(field.stringValue)\n".utf8))
     field.window?.title = "Submitted"
@@ -49,6 +50,8 @@ if background {
     }
   }
 } else {
+  button.target = receiver
+  button.action = #selector(Receiver.finish)
   window.makeKeyAndOrderFront(nil)
 }
 app.run()

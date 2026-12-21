@@ -78,4 +78,26 @@ EOF
 then exit 1; fi
 grep -q '"error":"bad_point"' "$tmp/result"
 test "$(wc -l < "$tmp/result")" -eq 1
+
+# restore: with another app in front, Probe comes forward for the click alone, and the pointer and
+# that app are put back. A second Probe stands in for the app in front.
+"$tmp/Probe.app/Contents/MacOS/Probe" > /dev/null &
+other=$!
+sleep .6
+"$binary" local.macctl.probe --pid "$other" activate | grep -q '"front":true'
+at=$(tool tree | python3 -c '
+import json, sys
+nodes = json.load(sys.stdin)["result"]["nodes"]
+box = next(n for n in nodes if n.get("role") == "AXCheckBox" and n.get("title") == "Finish")
+print(json.dumps([box["x"] + box["width"] / 2 - nodes[0]["x"], box["y"] + box["height"] / 2 - nodes[0]["y"]]))')
+pointer() { swift -e 'import CoreGraphics; let p = CGEvent(source: nil)!.location; print(Int(p.x), Int(p.y))'; }
+start=$(pointer)
+echo "{\"op\":\"click\",\"at\":$at,\"restore\":true}" | tool > "$tmp/result"
+kill "$other"
+grep -q '"borrowed":true' "$tmp/result"
+grep -q '"frontRestored":true' "$tmp/result"
+test "$start" = "$(pointer)"
+test "$(grep -c '^clicked Finish$' "$tmp/log")" -eq 2  # press above, then this click
+if echo '{"op":"key","key":"a","restore":true}' | tool > "$tmp/result"; then exit 1; fi
+grep -q '"error":"bad_restore"' "$tmp/result"
 echo "macctl smoke passed"

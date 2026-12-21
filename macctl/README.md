@@ -31,11 +31,21 @@ EOF_JSON
 | tree | | Main window AX roles, identifiers, titles and frames in depth-first order, up to 2,000 nodes and depth 64 |
 | press, focus | `"match":{"role":"AXButton","title":"Save"}` | Exact unique AX match on role, identifier or title, combined with AND |
 | key | `"key":"cmd+shift+s"` | Physical US keys, cmd/ctrl/opt/shift, arrows, enter, tab, escape, space, delete |
-| click, drag | `"at":[40,80]`, also `"to":[50,120]` for drag | Points from top left of main window, including title bar |
+| click, drag | `"at":[40,80]`, also `"to":[50,120]` for drag, optional `"restore":true` | Points from top left of main window, including title bar |
 | paste | `"text":"hello"` or `"files":["/absolute/path"]` | Temporarily put text or file URLs on the pasteboard and press Cmd+V |
 | copy | | Cmd+C, returning copied flag, item count, text and file paths |
 
 Actions require the target in front. Supply `"requireWindow":{"x":0,"y":20,"width":400,"height":300}` with an input operation to require that exact window frame to exist, for example before pressing Return inside a search panel. Read the actual frame from status. The guard checks presence, not the meaning of a panel.
+
+## Borrowing the front
+
+Some windows take only real pointer events while their app is in front. iPhone Mirroring is one: a pointer event posted to its process arrives and does nothing. With `"restore":true`, `click` and `drag` bring the app forward for the input alone, then put back the pointer and the app that was in front, even after a failed check. The reply says whether the app was brought forward (`borrowed`) and whether the previous app is in front again (`frontRestored`).
+
+```sh
+echo '{"op":"click","at":[174,650],"restore":true}' | macctl com.apple.ScreenContinuity
+```
+
+For about half a second the target has the keyboard focus and the pointer: a key or a click from the person in that time goes to it. The pointer goes back to where it was when the input began, so a move during that time is undone. The previous app gets the front back, not necessarily the same window or field.
 
 ## Boundaries
 

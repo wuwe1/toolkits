@@ -265,8 +265,46 @@ func shortcut(_ spec: String) throws -> (CGKeyCode, CGEventFlags) {
     }
   }
 
+  // Some windows take only real pointer events while their app is in front, iPhone Mirroring among
+  // them: pointer events posted to the process reach it with no effect. So bring the app forward
+  // for the input alone, then put the pointer and the previous front app back.
+  func borrowingFront(_ input: () throws -> Void) throws -> Object {
+    guard let pointer = CGEvent(source: nil)?.location else { throw Failure("pointer_unknown") }
+    let previous = NSWorkspace.shared.frontmostApplication
+    let wasFront = front
+    if !wasFront {
+      if app.isHidden { app.unhide() }
+      _ = app.activate(options: [])
+      for _ in 0..<25 where !front { usleep(40000) }
+    }
+    // Put things back whatever the input did, then report its failure.
+    let outcome = Result { try input() }
+    CGWarpMouseCursorPosition(pointer)
+    var restored = true
+    if !wasFront, let previous, !previous.isTerminated {
+      _ = previous.activate(options: [])
+      restored = false
+      for _ in 0..<25 where !restored {
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.02))
+        restored = NSWorkspace.shared.frontmostApplication?.processIdentifier == previous.processIdentifier
+      }
+    }
+    try outcome.get()
+    return ["borrowed": !wasFront, "frontRestored": restored]
+  }
+
   func run(_ req: Object) throws -> Object {
     guard let op = req["op"] as? String else { throw Failure("bad_request") }
+    if let restore = req["restore"] {
+      guard let restore = restore as? Bool, ["click", "drag"].contains(op) else { throw Failure("bad_restore") }
+      if restore {
+        try require(AXIsProcessTrusted(), "accessibility_required")
+        return try borrowingFront {
+          try check()
+          try pointer(req, drag: op == "drag")
+        }
+      }
+    }
     if req["requireWindow"] != nil {
       guard let frame = req["requireWindow"] as? Object, frame.count == 4
       else { throw Failure("bad_frame") }
@@ -368,7 +406,9 @@ func shortcut(_ spec: String) throws -> (CGKeyCode, CGEventFlags) {
                             Numbers select (cell), scroll (fraction).
       Without a verb: one JSON object per line on stdin. Stops at the first error.
       Ops: status, tree, activate, pin, press/focus (match), key (key), click (at),
-           drag (at,to), paste (text or files), copy. Default mode requires the frontmost app for input.
+           drag (at,to), paste (text or files), copy. Default mode requires the frontmost app for input;
+           click and drag with "restore":true bring it forward for the input, then put back the pointer
+           and the previous front app.
       """)
     return
   }
