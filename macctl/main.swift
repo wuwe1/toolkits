@@ -383,6 +383,32 @@ func inputCounts() -> [UInt32] {
     usleep(60000)
   }
 
+  // A menu bar item by its titles, pressed without opening the menus, so no shortcut is needed.
+  func menu(_ raw: Any?) throws -> Object {
+    guard let path = raw as? [String], path.count >= 2, !path.contains(where: \.isEmpty)
+    else { throw Failure("bad_path") }
+    guard var node = element(root, kAXMenuBarAttribute) else { throw Failure("no_menu_bar") }
+    for title in path {
+      // A menu bar item or a menu item holds its items in one AXMenu child.
+      if attr(node, kAXRoleAttribute) as? String != "AXMenuBar" {
+        let menus = (attr(node, kAXChildrenAttribute) as? [AXUIElement] ?? []).filter {
+          attr($0, kAXRoleAttribute) as? String == "AXMenu"
+        }
+        guard menus.count == 1, let menu = menus.first else { throw Failure("menu_not_found") }
+        node = menu
+      }
+      let items = (attr(node, kAXChildrenAttribute) as? [AXUIElement] ?? []).filter {
+        attr($0, kAXTitleAttribute) as? String == title
+      }
+      guard items.count == 1, let item = items.first else { throw Failure("menu_not_found") }
+      node = item
+    }
+    try require(attr(node, kAXEnabledAttribute) as? Bool == true, "menu_disabled")
+    try check()
+    try require(AXUIElementPerformAction(node, kAXPressAction as CFString) == .success, "ax_action_failed")
+    return ["path": path]
+  }
+
   func pointer(_ req: Object, _ op: String) throws {
     try postingInput { try pointerEvents(req, op) }
   }
@@ -602,6 +628,7 @@ func inputCounts() -> [UInt32] {
       try require(
         AXUIElementSetAttributeValue(el, kAXFocusedAttribute as CFString, kCFBooleanTrue) == .success,
         "ax_action_failed")
+    case "menu": return try menu(req["path"])
     case "key": try key(req["key"] as? String ?? "")
     case "type": try type(req["text"])
     case "click", "drag", "scroll": try pointer(req, op)
@@ -691,7 +718,7 @@ func inputCounts() -> [UInt32] {
                       compose/clear (match, text, ready), Numbers select (cell), scroll (fraction).
       Without a verb: one JSON object per line on stdin. Stops at the first error.
       Ops: status, tree, activate, pin, get (match), wait (match, until or field and equals, timeout),
-           press (match, action), focus (match), key (key), click (at or px, button,
+           press (match, action), focus (match), menu (path), key (key), click (at or px, button,
            count, hold), drag (at or px, to or toPx), scroll (at or px, dx, dy), paste (text or files),
            type (text), copy, capture (path).
       Default mode requires the frontmost app for input. click, drag, scroll, key, paste and type with

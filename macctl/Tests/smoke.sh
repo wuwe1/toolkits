@@ -225,6 +225,19 @@ if echo '{"op":"press","match":{"identifier":"stepper"},"action":"AXZoom"}' | to
 grep -q '"error":"bad_action"' "$tmp/result"
 test "$(grep -c '^stepper ' "$tmp/log")" -eq 3
 
+# menu: items of the menu bar by their titles, nested too, without opening the menus.
+tool > "$tmp/result" <<'EOF'
+{"op":"menu","path":["Tools","Log"]}
+{"op":"menu","path":["Tools","More","Deep"]}
+EOF
+grep -q '^menu Log$' "$tmp/log"
+grep -q '^menu Deep$' "$tmp/log"
+for bad in 'menu_disabled:["Tools","Off"]' 'menu_not_found:["Tools","Missing"]' 'bad_path:["Tools"]' 'bad_path:"Tools"'; do
+    if echo "{\"op\":\"menu\",\"path\":${bad#*:}}" | tool > "$tmp/result"; then exit 1; fi
+    grep -q "\"error\":\"${bad%%:*}\"" "$tmp/result"
+done
+test "$(grep -c '^menu ' "$tmp/log")" -eq 4  # opened and closed above, Log and Deep
+
 # Right click, double click, a press held 0.8 s, and 120 px of wheel down, as Probe receives them.
 pad=$(center identifier pad)
 scroller=$(center identifier scroller)

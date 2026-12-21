@@ -35,6 +35,7 @@ EOF_JSON
 | wait | `"match":{...}`, `"until":"present"` or `"absent"`, or `"field":"value","equals":"Done"`; `"timeout":5` (up to 60) | Polls every 0.1 s for exactly one match, none, or one whose `get` field equals the value; returns seconds `waited`, or `wait_timeout` |
 | press, focus | `"match":{"role":"AXButton","title":"Save"}` | Exact unique AX match on role, identifier or title, combined with AND |
 | press | optional `"action":"AXIncrement"` | Another AX action instead of AXPress: AXShowMenu, AXIncrement, AXDecrement, AXRaise, AXConfirm or AXCancel, if the element lists it (`get` shows `actions`); returns the value read back |
+| menu | `"path":["File","Export…"]` | Press a menu bar item by its exact titles, without opening the menus; `menu_disabled` if the app has it disabled. The application menu's title is the app's name |
 | key | `"key":"cmd+shift+s"`, optional `"restore":true` | Physical US keys: letters, digits, ``- = [ ] \ ; ' , . / ` ``, f1–f12, arrows, home, end, pageup, pagedown, enter, tab, escape, space, delete, forwarddelete; cmd/ctrl/opt/shift |
 | click, drag | `"at":[40,80]`, also `"to":[50,120]` for drag, optional `"restore":true` and `"idle":3` | Points from top left of main window, including title bar; `"px"` and `"toPx"` take pixels of a capture instead |
 | click | optional `"button":"right"`, `"count":2` (up to 3), `"hold":1.5` (seconds, up to 10) | Right click, double or triple click, long press |

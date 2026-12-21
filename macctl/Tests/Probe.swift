@@ -9,6 +9,8 @@ func log(_ line: String) { FileHandle.standardOutput.write(Data("\(line)\n".utf8
   @objc func finish() { log("clicked Finish") }
   @objc func step(_ sender: NSStepper) { log("stepper \(sender.integerValue)") }
   @objc func inspect() { log("menu Inspect") }
+  @objc func menuLog() { log("menu Log") }
+  @objc func menuDeep() { log("menu Deep") }
   @objc func confirm() { log("confirmed \(field.stringValue)") }
   func menuWillOpen(_ menu: NSMenu) { log("menu opened") }
   func menuDidClose(_ menu: NSMenu) { log("menu closed") }
@@ -57,6 +59,11 @@ for (name, op, key) in [
   edit.addItem(withTitle: name, action: NSSelectorFromString(op), keyEquivalent: key)
 }
 menu.addItem(withTitle: "Edit", action: nil, keyEquivalent: "").submenu = edit
+let tools = NSMenu()
+let more = NSMenu()
+tools.addItem(withTitle: "Off", action: nil, keyEquivalent: "")
+tools.addItem(withTitle: "More", action: nil, keyEquivalent: "").submenu = more
+menu.addItem(withTitle: "Tools", action: nil, keyEquivalent: "").submenu = tools
 app.mainMenu = menu
 let window = NSWindow(
   contentRect: NSRect(x: 160, y: 140, width: 650, height: 140), styleMask: [.titled, .closable],
@@ -119,6 +126,8 @@ if background {
   pad.menu = NSMenu()
   pad.menu?.addItem(withTitle: "Inspect", action: #selector(Receiver.inspect), keyEquivalent: "").target = receiver
   pad.menu?.delegate = receiver
+  tools.addItem(withTitle: "Log", action: #selector(Receiver.menuLog), keyEquivalent: "").target = receiver
+  more.addItem(withTitle: "Deep", action: #selector(Receiver.menuDeep), keyEquivalent: "").target = receiver
   field.target = receiver
   field.action = #selector(Receiver.confirm)
   let later = NSButton(title: "Later", target: receiver, action: #selector(Receiver.later))
