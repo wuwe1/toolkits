@@ -34,6 +34,8 @@ EOF_JSON
 | press, focus | `"match":{"role":"AXButton","title":"Save"}` | Exact unique AX match on role, identifier or title, combined with AND |
 | key | `"key":"cmd+shift+s"`, optional `"restore":true` | Physical US keys: letters, digits, ``- = [ ] \ ; ' , . / ` ``, f1–f12, arrows, home, end, pageup, pagedown, enter, tab, escape, space, delete, forwarddelete; cmd/ctrl/opt/shift |
 | click, drag | `"at":[40,80]`, also `"to":[50,120]` for drag, optional `"restore":true` and `"idle":3` | Points from top left of main window, including title bar; `"px"` and `"toPx"` take pixels of a capture instead |
+| click | optional `"button":"right"`, `"count":2` (up to 3), `"hold":1.5` (seconds, up to 10) | Right click, double or triple click, long press |
+| scroll | `"at":[40,80]` or `"px"`, `"dx":0`, `"dy":120`, optional `"restore":true` | Wheel events in pixels at that point, down and right positive, in steps of 40 |
 | paste | `"text":"hello"` or `"files":["/absolute/path"]`, optional `"restore":true` | Temporarily put text or file URLs on the pasteboard and press Cmd+V |
 | type | `"text":"你好 👋"`, optional `"restore":true` | Unicode text on key events to the PID, not through the pasteboard or the input source; no control characters, and no single character over the 20 UTF-16 units an event carries |
 | copy | | Cmd+C, returning copied flag, item count, text and file paths |
@@ -45,7 +47,7 @@ Capture needs Screen Recording and uses ScreenCaptureKit, since the CG window ca
 
 ## Borrowing the front
 
-Some windows take only real pointer events while their app is in front. iPhone Mirroring is one: a pointer event posted to its process arrives and does nothing. With `"restore":true`, `click`, `drag`, `key`, `paste` and `type` bring the app forward for the input alone, then put back the pointer and the app that was in front, even after a failed check. The reply says whether the app was brought forward (`borrowed`) and whether the previous app is in front again (`frontRestored`).
+Some windows take only real pointer events while their app is in front. iPhone Mirroring is one: a pointer event posted to its process arrives and does nothing. With `"restore":true`, `click`, `drag`, `scroll`, `key`, `paste` and `type` bring the app forward for the input alone, then put back the pointer and the app that was in front, even after a failed check. The reply says whether the app was brought forward (`borrowed`) and whether the previous app is in front again (`frontRestored`).
 
 ```sh
 echo '{"op":"click","at":[174,650],"restore":true}' | macctl com.apple.ScreenContinuity

@@ -13,6 +13,22 @@ func log(_ line: String) { FileHandle.standardOutput.write(Data("\(line)\n".utf8
     field.stringValue = ""
   }
 }
+// Logs the pointer input it gets: clicks with their count, right clicks, and how long a press was held.
+final class Pad: NSView {
+  var pressed = Date()
+  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+  override func mouseDown(with event: NSEvent) {
+    pressed = Date()
+    log("pad down \(event.clickCount)")
+  }
+  override func mouseUp(with event: NSEvent) { log(String(format: "pad up %.2f", Date().timeIntervalSince(pressed))) }
+  override func rightMouseDown(with event: NSEvent) { log("pad right") }
+}
+
+final class Page: NSView {
+  override var isFlipped: Bool { true }
+}
+
 let app = NSApplication.shared
 let background = CommandLine.arguments.contains("--background")
 app.setActivationPolicy(background ? .accessory : .regular)
@@ -26,7 +42,7 @@ for (name, op, key) in [
 menu.addItem(withTitle: "Edit", action: nil, keyEquivalent: "").submenu = edit
 app.mainMenu = menu
 let window = NSWindow(
-  contentRect: NSRect(x: 160, y: 140, width: 410, height: 140), styleMask: [.titled, .closable],
+  contentRect: NSRect(x: 160, y: 140, width: 650, height: 140), styleMask: [.titled, .closable],
   backing: .buffered, defer: false)
 window.title = "Test macctl"
 let field = NSTextField(frame: NSRect(x: 15, y: 60, width: 350, height: 31))
@@ -35,6 +51,22 @@ window.contentView?.addSubview(field)
 let button = NSButton(checkboxWithTitle: "Finish", target: nil, action: nil)
 button.frame = NSRect(x: 10, y: 8, width: 90, height: 31)
 window.contentView?.addSubview(button)
+let pad = Pad(frame: NSRect(x: 420, y: 8, width: 100, height: 124))
+pad.setAccessibilityElement(true)
+pad.setAccessibilityRole(.group)
+pad.setAccessibilityIdentifier("pad")
+window.contentView?.addSubview(pad)
+let scroller = NSScrollView(frame: NSRect(x: 530, y: 8, width: 110, height: 124))
+scroller.setAccessibilityIdentifier("scroller")
+scroller.hasVerticalScroller = true
+scroller.documentView = Page(frame: NSRect(x: 0, y: 0, width: 100, height: 2000))
+scroller.contentView.postsBoundsChangedNotifications = true
+window.contentView?.addSubview(scroller)
+let scrolled = NotificationCenter.default.addObserver(
+  forName: NSView.boundsDidChangeNotification, object: scroller.contentView, queue: .main
+) { _ in
+  MainActor.assumeIsolated { log("scrolled \(Int(scroller.contentView.bounds.minY))") }
+}
 let receiver = Receiver(field)
 field.delegate = receiver
 let keys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in

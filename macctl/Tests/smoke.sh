@@ -19,6 +19,14 @@ cp Info.plist "$tmp/Probe.app/Contents/"
 pid=$!
 sleep .6
 tool() { "$binary" local.macctl.probe --pid "$pid" "$@"; }
+# center FIELD VALUE: the middle of the one node with that field, in points from the window's top left.
+center() {
+    tool tree | python3 -c '
+import json, sys
+nodes = json.load(sys.stdin)["result"]["nodes"]
+[node] = [n for n in nodes if n.get(sys.argv[1]) == sys.argv[2]]
+print(json.dumps([node["x"] + node["width"] / 2 - nodes[0]["x"], node["y"] + node["height"] / 2 - nodes[0]["y"]]))' "$@"
+}
 # windows: Probe's window among every app's, by its CG ID, owner and frame. Prints the ID.
 window_id() {
     "$binary" windows | python3 -c '
@@ -139,6 +147,30 @@ for bad in '{"op":"type","text":"line\nbreak"}' '{"op":"type","text":""}' '{"op"
     grep -q '"error":"bad_text"' "$tmp/result"
 done
 test "$(grep '^text ' "$tmp/log" | tail -n 1)" = "text $typed"
+
+# Right click, double click, a press held 0.8 s, and 120 px of wheel down, as Probe receives them.
+pad=$(center identifier pad)
+scroller=$(center identifier scroller)
+tool > "$tmp/result" <<EOF
+{"op":"click","at":$pad,"button":"right"}
+{"op":"click","at":$pad,"count":2}
+{"op":"click","at":$pad,"hold":0.8}
+{"op":"scroll","at":$scroller,"dy":120}
+EOF
+grep -q '^pad right$' "$tmp/log"
+grep -q '^pad down 2$' "$tmp/log"
+grep '^pad up ' "$tmp/log" | tail -n 1 | awk '{ exit !($3 >= 0.8 && $3 < 1.2) }'
+test "$(grep '^scrolled ' "$tmp/log" | tail -n 1)" = "scrolled 120"
+pads=$(grep -c '^pad ' "$tmp/log")
+for bad in "bad_button:\"button\":\"middle\"" "bad_hold:\"count\":2,\"hold\":1" "bad_count:\"count\":4" "bad_scroll:\"dy\":3"; do
+    if echo "{\"op\":\"click\",\"at\":$pad,${bad#*:}}" | tool > "$tmp/result"; then exit 1; fi
+    grep -q "\"error\":\"${bad%%:*}\"" "$tmp/result"
+done
+if echo "{\"op\":\"scroll\",\"at\":$scroller}" | tool > "$tmp/result"; then exit 1; fi
+grep -q '"error":"bad_scroll"' "$tmp/result"
+test "$(grep -c '^pad ' "$tmp/log")" -eq "$pads"
+test "$(grep '^scrolled ' "$tmp/log" | tail -n 1)" = "scrolled 120"
+
 if tool > "$tmp/result" <<'EOF'
 {"op":"click","at":[-1,0]}
 {"op":"status"}
@@ -153,11 +185,7 @@ test "$(wc -l < "$tmp/result")" -eq 1
 other=$!
 sleep .6
 "$binary" local.macctl.probe --pid "$other" activate | grep -q '"front":true'
-at=$(tool tree | python3 -c '
-import json, sys
-nodes = json.load(sys.stdin)["result"]["nodes"]
-box = next(n for n in nodes if n.get("role") == "AXCheckBox" and n.get("title") == "Finish")
-print(json.dumps([box["x"] + box["width"] / 2 - nodes[0]["x"], box["y"] + box["height"] / 2 - nodes[0]["y"]]))')
+at=$(center title Finish)
 clicks() { grep -c '^clicked Finish$' "$tmp/log"; }
 test "$(clicks)" -eq 1  # press above
 click="{\"op\":\"click\",\"at\":$at,\"restore\":true"
@@ -190,12 +218,16 @@ done
 test "$(grep -c '"borrowed":true,"frontRestored":true' "$tmp/result")" -eq 2
 test "$start" = "$("$tmp/person")"
 # key and paste borrow the front the same way, into Probe's focused field; the clipboard is put back.
-tool > "$tmp/result" <<'EOF'
+tool > "$tmp/result" <<EOF
 {"op":"key","key":"f6","restore":true,"idle":0}
 {"op":"paste","text":"借用","restore":true,"idle":0}
 {"op":"type","text":"打字","restore":true,"idle":0}
+{"op":"click","at":$pad,"button":"right","restore":true,"idle":0}
+{"op":"scroll","at":$scroller,"dy":-40,"restore":true,"idle":0}
 EOF
-test "$(grep -c '"borrowed":true,"frontRestored":true' "$tmp/result")" -eq 3
+test "$(grep -c '"borrowed":true,"frontRestored":true' "$tmp/result")" -eq 5
+test "$(grep -c '^pad right$' "$tmp/log")" -eq 2
+test "$(grep '^scrolled ' "$tmp/log" | tail -n 1)" = "scrolled 80"
 grep -q '^key 97$' "$tmp/log"
 grep '^text ' "$tmp/log" | tail -n 1 | grep -q '借用打字$'
 test "$before" = "$(pbpaste | shasum)"

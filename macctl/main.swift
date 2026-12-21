@@ -112,6 +112,13 @@ func match(_ win: AXUIElement, _ req: Object) throws -> AXUIElement {
   return try Selector(req["match"]).unique(scope)
 }
 
+// A JSON number in range; JSONSerialization gives booleans as NSNumber too.
+func number(_ raw: Any?, _ range: ClosedRange<Double>) -> Double? {
+  guard let value = raw as? NSNumber, CFGetTypeID(value) != CFBooleanGetTypeID(), range.contains(value.doubleValue)
+  else { return nil }
+  return value.doubleValue
+}
+
 func shortcut(_ spec: String) throws -> (CGKeyCode, CGEventFlags) {
   let codes: [String: CGKeyCode] = [
     "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9, "b": 11,
@@ -290,11 +297,11 @@ func inputCounts() -> [UInt32] {
     usleep(60000)
   }
 
-  func pointer(_ req: Object, drag: Bool) throws {
-    try postingInput { try pointerEvents(req, drag: drag) }
+  func pointer(_ req: Object, _ op: String) throws {
+    try postingInput { try pointerEvents(req, op) }
   }
 
-  private func pointerEvents(_ req: Object, drag: Bool) throws {
+  private func pointerEvents(_ req: Object, _ op: String) throws {
     guard let win = main else { throw Failure("no_window") }
     let b = try bounds(win)
     // Points, or pixels of a capture of the window.
@@ -308,14 +315,31 @@ func inputCounts() -> [UInt32] {
       else { throw Failure("bad_point") }
       return CGPoint(x: b.minX + coords[0], y: b.minY + coords[1])
     }
+    for (key, owner) in [
+      ("button", "click"), ("count", "click"), ("hold", "click"), ("dx", "scroll"), ("dy", "scroll"),
+    ]
+    where req[key] != nil {
+      try require(op == owner, "bad_\(owner == "scroll" ? "scroll" : key)")
+    }
     let start = try point("at", "px")
-    let end = drag ? try point("to", "toPx") : start
-    func event(_ kind: CGEventType, _ pt: CGPoint) throws {
+    let end = op == "drag" ? try point("to", "toPx") : start
+    let right = req["button"] != nil && req["button"] as? String != "left"
+    try require(!right || req["button"] as? String == "right", "bad_button")
+    guard let count = number(req["count"] ?? 1, 1...3), count.rounded() == count else { throw Failure("bad_count") }
+    guard let hold = number(req["hold"] ?? 0, 0...10), hold == 0 || count == 1 else { throw Failure("bad_hold") }
+    let wheel = try ["dx", "dy"].map {
+      guard let delta = number(req[$0] ?? 0, -100_000...100_000), delta.rounded() == delta
+      else { throw Failure("bad_scroll") }
+      return Int(delta)
+    }
+    try require(op != "scroll" || wheel != [0, 0], "bad_scroll")
+    func event(_ kind: CGEventType, _ pt: CGPoint, clicks: Int = 1) throws {
       guard
         let mouse = CGEvent(
           mouseEventSource: nil, mouseType: kind, mouseCursorPosition: pt,
-          mouseButton: .left)
+          mouseButton: right ? .right : .left)
       else { throw Failure("mouse_event") }
+      mouse.setIntegerValueField(.mouseEventClickState, value: Int64(clicks))
       mouse.post(tap: .cghidEventTap)
     }
     try check()
@@ -324,20 +348,48 @@ func inputCounts() -> [UInt32] {
     try check()
     guard let current = main, CFEqual(current, win), try bounds(current) == b
     else { throw Failure("window_changed") }
-    try event(.leftMouseDown, start)
-    var last = start
-    defer {
-      try? event(.leftMouseUp, last)
-      usleep(80000)
-    }
-    usleep(25000)
-    if drag {
-      for i in 1...20 {
+    if op == "scroll" {
+      // In pixels, down and right positive like a web page's scrollBy; a wheel event's are the reverse.
+      var left = wheel
+      while left != [0, 0] {
+        let step = left.map { max(-40, min(40, $0)) }
+        guard
+          let event = CGEvent(
+            scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: Int32(-step[1]),
+            wheel2: Int32(-step[0]), wheel3: 0)
+        else { throw Failure("scroll_event") }
+        event.location = start
+        event.post(tap: .cghidEventTap)
+        left = zip(left, step).map { $0 - $1 }
+        usleep(15000)
         try check()
-        let t = CGFloat(i) / 20
-        last = CGPoint(x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t)
-        try event(.leftMouseDragged, last)
-        usleep(18000)
+      }
+      usleep(80000)
+      return
+    }
+    for click in 1...Int(count) {
+      try event(right ? .rightMouseDown : .leftMouseDown, start, clicks: click)
+      var last = start
+      defer {
+        try? event(right ? .rightMouseUp : .leftMouseUp, last, clicks: click)
+        usleep(click == Int(count) ? 80000 : 30000)
+      }
+      usleep(25000)
+      var held = 0.025
+      while held < hold {
+        try check()
+        let slice = min(0.1, hold - held)
+        usleep(useconds_t(slice * 1_000_000))
+        held += slice
+      }
+      if op == "drag" {
+        for i in 1...20 {
+          try check()
+          let t = CGFloat(i) / 20
+          last = CGPoint(x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t)
+          try event(.leftMouseDragged, last)
+          usleep(18000)
+        }
       }
     }
   }
@@ -386,15 +438,13 @@ func inputCounts() -> [UInt32] {
     guard let op = req["op"] as? String else { throw Failure("bad_request") }
     var idle: Double?
     if let restore = req["restore"] {
-      guard let restore = restore as? Bool, ["click", "drag", "key", "paste", "type"].contains(op)
+      guard let restore = restore as? Bool, ["click", "drag", "scroll", "key", "paste", "type"].contains(op)
       else { throw Failure("bad_restore") }
       if restore { idle = 3 }
     }
     if let raw = req["idle"] {
-      guard idle != nil, let number = raw as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
-        (0...60).contains(number.doubleValue)
-      else { throw Failure("bad_idle") }
-      idle = number.doubleValue
+      guard idle != nil, let seconds = number(raw, 0...60) else { throw Failure("bad_idle") }
+      idle = seconds
     }
     guard let idle else { return try perform(op, req) }
     try require(AXIsProcessTrusted(), "accessibility_required")
@@ -449,7 +499,7 @@ func inputCounts() -> [UInt32] {
       try require(err == .success, "ax_action_failed")
     case "key": try key(req["key"] as? String ?? "")
     case "type": try type(req["text"])
-    case "click", "drag": try pointer(req, drag: op == "drag")
+    case "click", "drag", "scroll": try pointer(req, op)
     case "copy":
       return try clipboard { board, owned in
         try key("cmd+c")
@@ -535,9 +585,10 @@ func inputCounts() -> [UInt32] {
       Background ops: status, tree, capture (path), press (match, optional within),
                       compose/clear (match, text, ready), Numbers select (cell), scroll (fraction).
       Without a verb: one JSON object per line on stdin. Stops at the first error.
-      Ops: status, tree, activate, pin, press/focus (match), key (key), click (at or px),
-           drag (at or px, to or toPx), paste (text or files), type (text), copy, capture (path).
-      Default mode requires the frontmost app for input. click, drag, key, paste and type with
+      Ops: status, tree, activate, pin, press/focus (match), key (key), click (at or px, button,
+           count, hold), drag (at or px, to or toPx), scroll (at or px, dx, dy), paste (text or files),
+           type (text), copy, capture (path).
+      Default mode requires the frontmost app for input. click, drag, scroll, key, paste and type with
       "restore":true bring it forward for the input, then put back the pointer and the previous
       front app; not within "idle" seconds (default 3) of the person's input.
       """)
