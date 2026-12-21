@@ -30,7 +30,8 @@ EOF_JSON
 | status | | PID, frontmost and Accessibility flags, main, focused and all window frames |
 | activate | | Explicitly bring the target forward |
 | pin | | Require the same main window, focus and frame on subsequent input |
-| tree | | Main window AX roles, identifiers, titles and frames in depth-first order, up to 2,000 nodes and depth 64 |
+| tree | | Main window AX roles, identifiers, titles, frames, values and enabled flags in depth-first order, up to 2,000 nodes and depth 64; a text value past 200 characters is cut, with `valueLength` |
+| get | `"match":{"identifier":"name"}` | One element's role, subrole, title, identifier, description, frame, value, enabled, selected and focused, each when the element has it |
 | press, focus | `"match":{"role":"AXButton","title":"Save"}` | Exact unique AX match on role, identifier or title, combined with AND |
 | key | `"key":"cmd+shift+s"`, optional `"restore":true` | Physical US keys: letters, digits, ``- = [ ] \ ; ' , . / ` ``, f1–f12, arrows, home, end, pageup, pagedown, enter, tab, escape, space, delete, forwarddelete; cmd/ctrl/opt/shift |
 | click, drag | `"at":[40,80]`, also `"to":[50,120]` for drag, optional `"restore":true` and `"idle":3` | Points from top left of main window, including title bar; `"px"` and `"toPx"` take pixels of a capture instead |
@@ -59,7 +60,7 @@ So a borrow first asks the HID state when the person last moved or clicked the p
 
 ## Boundaries
 
-Prefer a unique AX match. Custom controls may expose very little. Keyboard events target the PID. Pointer events and the pasteboard are shared with the desktop. Avoid concurrent input, overlays and clipboard managers during a sequence. Clipboard operations snapshot all readable representations up to 64 MiB and attempt restoration if the change count still matches. A concurrent copy during Cmd+C cannot reliably be distinguished from the requested copy. Window checks and input delivery are separate operations. A successful event cannot guarantee the app accepted it. A key is the physical key: the character it types depends on the current input source (`type` does not), and Cocoa text binds some keys to commands (Home scrolls rather than moving the caret, F5 completes a word). Validate results in the caller. Treat tree titles and copied data as private.
+Prefer a unique AX match. Custom controls may expose very little. Keyboard events target the PID. Pointer events and the pasteboard are shared with the desktop. Avoid concurrent input, overlays and clipboard managers during a sequence. Clipboard operations snapshot all readable representations up to 64 MiB and attempt restoration if the change count still matches. A concurrent copy during Cmd+C cannot reliably be distinguished from the requested copy. Window checks and input delivery are separate operations. A successful event cannot guarantee the app accepted it. A key is the physical key: the character it types depends on the current input source (`type` does not), and Cocoa text binds some keys to commands (Home scrolls rather than moving the caret, F5 completes a word). Validate results in the caller. Treat tree titles, values and copied data as private. A secure text field's value is never read.
 
 Run `macctl/Tests/smoke.sh result-macctl/bin/macctl` on a Mac with Xcode. This interactive test opens a temporary AppKit window, checks control selection, paste/copy, clipboard text restoration and error handling, then closes the fixture.
 
@@ -75,7 +76,7 @@ macctl com.apple.iWork.Numbers --background "$WINDOW_ID" <<'JSON'
 JSON
 ```
 
-The background session accepts only `status`, `tree`, `press`, `compose`, `clear`, `select` and `scroll`. Use the normal exact `match` for `press`. Select and vertical scroll require a single table on the active Numbers sheet. Use A through Z and one-based row numbers including headers. Scroll to a visible row before selecting. Selection and scroll results are read back. A press reports AX acceptance only. Check the resulting state before repeating an action.
+The background session accepts only `status`, `tree`, `get`, `capture`, `press`, `compose`, `clear`, `select` and `scroll`. Use the normal exact `match` for `press`. Select and vertical scroll require a single table on the active Numbers sheet. Use A through Z and one-based row numbers including headers. Scroll to a visible row before selecting. Selection and scroll results are read back. A press reports AX acceptance only. Check the resulting state before repeating an action.
 
 Action replies include `sent` and `confirmed` in Unix seconds and sampled pointer displacement in points. Selection and press include the center as `xRatio` and `yRatio` measured from the top left of the window. The driver never activates the app or sends pointer or keyboard events in this mode. Apps can still activate themselves. Changes to the foreground focus or target window detected at action boundaries stop the session. Already applied actions remain in effect.
 

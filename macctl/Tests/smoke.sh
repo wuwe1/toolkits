@@ -78,7 +78,11 @@ EOF
     grep -q '^checked$' "$tmp/log"
     compose='{"op":"compose","match":{"identifier":"probe"},"text":"本地测试","ready":{"role":"AXButton","title":"Submit"}}'
     clear='{"op":"clear","match":{"identifier":"probe"},"text":"本地测试","ready":{"role":"AXButton","title":"Submit"}}'
+    submit='{"op":"get","match":{"role":"AXButton","title":"Submit"}}'
+    echo "$submit" | background | grep -q '"enabled":false'
     echo "$compose" | background | grep -q '"ready":true'
+    echo "$submit" | background | grep -q '"enabled":true'
+    echo '{"op":"get","match":{"identifier":"probe"}}' | background | grep -q '"value":"本地测试"'
     if echo "$compose" | background > "$tmp/result"; then exit 1; fi
     grep -q 'unexpected_button_state' "$tmp/result"
     if echo "$clear" | sed 's/本地测试/另一条/' | background > "$tmp/result"; then exit 1; fi
@@ -147,6 +151,26 @@ for bad in '{"op":"type","text":"line\nbreak"}' '{"op":"type","text":""}' '{"op"
     grep -q '"error":"bad_text"' "$tmp/result"
 done
 test "$(grep '^text ' "$tmp/log" | tail -n 1)" = "text $typed"
+
+# get: one element's value and state, read back through AX; tree carries value and enabled.
+tool > "$tmp/result" <<'EOF'
+{"op":"get","match":{"identifier":"probe"}}
+{"op":"get","match":{"identifier":"pad"}}
+{"op":"get","match":{"role":"AXCheckBox","title":"Finish"}}
+{"op":"tree"}
+EOF
+python3 -c '
+import json, sys
+field, pad, box, tree = [json.loads(line)["result"] for line in open(sys.argv[1])]
+assert field["role"] == "AXTextField" and field["value"] == sys.argv[2] and field["focused"] and field["enabled"], field
+assert pad["description"] == "Pad" and pad["role"] == "AXGroup", pad
+assert box["value"] in (0, 1) and box["enabled"] and not box["focused"], box
+[node] = [n for n in tree["nodes"] if n.get("identifier") == "probe"]
+assert node["value"] == sys.argv[2] and node["enabled"], node' "$tmp/result" "$typed"
+if echo '{"op":"get","match":{"name":"Finish"}}' | tool > "$tmp/result"; then exit 1; fi
+grep -q '"error":"bad_match"' "$tmp/result"
+if echo '{"op":"get","match":{"title":"Missing"}}' | tool > "$tmp/result"; then exit 1; fi
+grep -q '"error":"match_not_unique"' "$tmp/result"
 
 # Right click, double click, a press held 0.8 s, and 120 px of wheel down, as Probe receives them.
 pad=$(center identifier pad)

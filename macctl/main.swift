@@ -68,13 +68,51 @@ func describe(_ el: AXUIElement) -> Object {
   return result
 }
 
-func tree(_ root: AXUIElement) throws -> [(AXUIElement, Object)] {
+// A value JSON can hold. A secure text field's value is never read.
+func value(_ el: AXUIElement) -> Any? {
+  guard attr(el, kAXSubroleAttribute) as? String != "AXSecureTextField", let raw = attr(el, kAXValueAttribute)
+  else { return nil }
+  switch CFGetTypeID(raw) {
+  case CFStringGetTypeID(): return raw as? String
+  case CFBooleanGetTypeID(): return raw as? Bool
+  case CFNumberGetTypeID(): return raw as? NSNumber
+  default: return nil
+  }
+}
+
+// Everything `get` reports about one element.
+func details(_ el: AXUIElement) -> Object {
+  var result = describe(el)
+  for (field, key) in [("subrole", kAXSubroleAttribute), ("description", kAXDescriptionAttribute)] {
+    if let text = attr(el, key) as? String { result[field] = text }
+  }
+  for (field, key) in [
+    ("enabled", kAXEnabledAttribute), ("selected", kAXSelectedAttribute), ("focused", kAXFocusedAttribute),
+  ] {
+    if let flag = attr(el, key) as? Bool { result[field] = flag }
+  }
+  if let value = value(el) { result["value"] = value }
+  return result
+}
+
+// With values, a long text is cut to its first 200 characters and its full length given.
+func tree(_ root: AXUIElement, values: Bool = false) throws -> [(AXUIElement, Object)] {
   var items: [(AXUIElement, Object)] = []
   func visit(_ node: AXUIElement, depth: Int) throws {
     try require(items.count < 2000 && depth <= 64, "tree_limit")
-    var value = describe(node)
-    value["depth"] = depth
-    items.append((node, value))
+    var info = describe(node)
+    if values {
+      if let enabled = attr(node, kAXEnabledAttribute) as? Bool { info["enabled"] = enabled }
+      let raw = value(node)
+      if let text = raw as? String, text.count > 200 {
+        info["value"] = String(text.prefix(200))
+        info["valueLength"] = text.count
+      } else if let raw {
+        info["value"] = raw
+      }
+    }
+    info["depth"] = depth
+    items.append((node, info))
     for child in attr(node, kAXChildrenAttribute) as? [AXUIElement] ?? [] {
       try visit(child, depth: depth + 1)
     }
@@ -474,7 +512,11 @@ func inputCounts() -> [UInt32] {
     }
     if op == "tree" {
       guard let win = main else { throw Failure("no_window") }
-      return ["nodes": try tree(win).map { $0.1 }]
+      return ["nodes": try tree(win, values: true).map { $0.1 }]
+    }
+    if op == "get" {
+      guard let win = main else { throw Failure("no_window") }
+      return details(try match(win, req))
     }
     if op == "capture" {
       guard let win = main else { throw Failure("no_window") }
@@ -582,10 +624,10 @@ func inputCounts() -> [UInt32] {
       macctl windows                    every app's windows, front to back, with the IDs --background takes
       macctl BUNDLE [--pid N] [status|tree|activate]
       macctl BUNDLE [--pid N] --background WINDOW_ID [--allow-focus-change] [status|tree]
-      Background ops: status, tree, capture (path), press (match, optional within),
+      Background ops: status, tree, get (match), capture (path), press (match, optional within),
                       compose/clear (match, text, ready), Numbers select (cell), scroll (fraction).
       Without a verb: one JSON object per line on stdin. Stops at the first error.
-      Ops: status, tree, activate, pin, press/focus (match), key (key), click (at or px, button,
+      Ops: status, tree, activate, pin, get (match), press/focus (match), key (key), click (at or px, button,
            count, hold), drag (at or px, to or toPx), scroll (at or px, dx, dy), paste (text or files),
            type (text), copy, capture (path).
       Default mode requires the frontmost app for input. click, drag, scroll, key, paste and type with
