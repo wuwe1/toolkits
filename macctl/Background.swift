@@ -154,6 +154,8 @@ private struct Identity: Equatable {
       try require(confirmed, "draft_unconfirmed")
       mark["ready"] = !clearing
     case "press":
+      // Other actions (raise, show menu) may bring the window forward.
+      try require(req["action"] == nil || req["action"] as? String == kAXPressAction, "unsupported_background_op")
       let expectedTitle = req["expectTitle"] as? String
       try require(req["expectTitle"] == nil || expectedTitle?.isEmpty == false, "bad_title")
       let button = try match(window, req)

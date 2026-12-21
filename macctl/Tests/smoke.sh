@@ -69,6 +69,8 @@ EOF
 EOF
     then exit 1; fi
     grep -q '"error":"match_not_unique"' "$tmp/result"
+    if echo '{"op":"press","match":{"title":"Finish"},"action":"AXRaise"}' | background > "$tmp/result"; then exit 1; fi
+    grep -q '"error":"unsupported_background_op"' "$tmp/result"
     background > "$tmp/result" <<'EOF'
 {"op":"press","match":{"role":"AXCheckBox","title":"Finish"}}
 {"op":"status"}
@@ -193,6 +195,35 @@ for bad in '"until":"soon"' '"field":"color","equals":1' '"until":"present","equ
 done
 if echo '{"op":"wait","match":{"identifier":"later"},"until":"absent","timeout":61}' | tool > "$tmp/result"; then exit 1; fi
 grep -q '"error":"bad_timeout"' "$tmp/result"
+
+# press with an action: the stepper steps both ways, the pad's context menu opens (escape closes it),
+# and the field confirms its text; the result carries the value read back.
+tool > "$tmp/result" <<'EOF'
+{"op":"press","match":{"identifier":"stepper"},"action":"AXIncrement"}
+{"op":"press","match":{"identifier":"stepper"},"action":"AXIncrement"}
+{"op":"press","match":{"identifier":"stepper"},"action":"AXDecrement"}
+{"op":"press","match":{"identifier":"pad"},"action":"AXShowMenu"}
+EOF
+test "$(head -n 3 "$tmp/result" | cut -d '{' -f 3)" = "$(printf '"value":1}}\n"value":2}}\n"value":1}}')"
+test "$(grep '^stepper ' "$tmp/log" | tr '\n' ' ')" = "stepper 1 stepper 2 stepper 1 "
+# The menu opens after the action returns and takes keys a moment after it says so; an escape
+# before that is lost.
+for _ in 1 2 3 4 5 6 7 8 9 10; do grep -q '^menu opened$' "$tmp/log" && break; sleep .1; done
+sleep .4
+tool > "$tmp/result" <<'EOF'
+{"op":"key","key":"escape"}
+{"op":"press","match":{"identifier":"probe"},"action":"AXConfirm"}
+{"op":"press","match":{"role":"AXWindow"},"action":"AXRaise"}
+EOF
+grep -q '^menu opened$' "$tmp/log"
+for _ in 1 2 3 4 5 6 7 8 9 10; do grep -q '^menu closed$' "$tmp/log" && break; sleep .1; done
+grep -q '^menu closed$' "$tmp/log"
+grep -q "^confirmed $typed\$" "$tmp/log"
+if echo '{"op":"press","match":{"identifier":"stepper"},"action":"AXCancel"}' | tool > "$tmp/result"; then exit 1; fi
+grep -q '"error":"action_unsupported"' "$tmp/result"
+if echo '{"op":"press","match":{"identifier":"stepper"},"action":"AXZoom"}' | tool > "$tmp/result"; then exit 1; fi
+grep -q '"error":"bad_action"' "$tmp/result"
+test "$(grep -c '^stepper ' "$tmp/log")" -eq 3
 
 # Right click, double click, a press held 0.8 s, and 120 px of wheel down, as Probe receives them.
 pad=$(center identifier pad)

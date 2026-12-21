@@ -31,9 +31,10 @@ EOF_JSON
 | activate | | Explicitly bring the target forward |
 | pin | | Require the same main window, focus and frame on subsequent input |
 | tree | | Main window AX roles, identifiers, titles, frames, values and enabled flags in depth-first order, up to 2,000 nodes and depth 64; a text value past 200 characters is cut, with `valueLength` |
-| get | `"match":{"identifier":"name"}` | One element's role, subrole, title, identifier, description, frame, value, enabled, selected and focused, each when the element has it |
+| get | `"match":{"identifier":"name"}` | One element's role, subrole, title, identifier, description, frame, value, enabled, selected, focused and actions, each when the element has it |
 | wait | `"match":{...}`, `"until":"present"` or `"absent"`, or `"field":"value","equals":"Done"`; `"timeout":5` (up to 60) | Polls every 0.1 s for exactly one match, none, or one whose `get` field equals the value; returns seconds `waited`, or `wait_timeout` |
 | press, focus | `"match":{"role":"AXButton","title":"Save"}` | Exact unique AX match on role, identifier or title, combined with AND |
+| press | optional `"action":"AXIncrement"` | Another AX action instead of AXPress: AXShowMenu, AXIncrement, AXDecrement, AXRaise, AXConfirm or AXCancel, if the element lists it (`get` shows `actions`); returns the value read back |
 | key | `"key":"cmd+shift+s"`, optional `"restore":true` | Physical US keys: letters, digits, ``- = [ ] \ ; ' , . / ` ``, f1–f12, arrows, home, end, pageup, pagedown, enter, tab, escape, space, delete, forwarddelete; cmd/ctrl/opt/shift |
 | click, drag | `"at":[40,80]`, also `"to":[50,120]` for drag, optional `"restore":true` and `"idle":3` | Points from top left of main window, including title bar; `"px"` and `"toPx"` take pixels of a capture instead |
 | click | optional `"button":"right"`, `"count":2` (up to 3), `"hold":1.5` (seconds, up to 10) | Right click, double or triple click, long press |
@@ -77,7 +78,7 @@ macctl com.apple.iWork.Numbers --background "$WINDOW_ID" <<'JSON'
 JSON
 ```
 
-The background session accepts only `status`, `tree`, `get`, `wait`, `capture`, `press`, `compose`, `clear`, `select` and `scroll`. Use the normal exact `match` for `press`. Select and vertical scroll require a single table on the active Numbers sheet. Use A through Z and one-based row numbers including headers. Scroll to a visible row before selecting. Selection and scroll results are read back. A press reports AX acceptance only. Check the resulting state before repeating an action.
+The background session accepts only `status`, `tree`, `get`, `wait`, `capture`, `press`, `compose`, `clear`, `select` and `scroll`. Use the normal exact `match` for `press`; only AXPress, since other actions may bring the window forward. Select and vertical scroll require a single table on the active Numbers sheet. Use A through Z and one-based row numbers including headers. Scroll to a visible row before selecting. Selection and scroll results are read back. A press reports AX acceptance only. Check the resulting state before repeating an action.
 
 Action replies include `sent` and `confirmed` in Unix seconds and sampled pointer displacement in points. Selection and press include the center as `xRatio` and `yRatio` measured from the top left of the window. The driver never activates the app or sends pointer or keyboard events in this mode. Apps can still activate themselves. Changes to the foreground focus or target window detected at action boundaries stop the session. Already applied actions remain in effect.
 

@@ -2,11 +2,16 @@ import AppKit
 
 func log(_ line: String) { FileHandle.standardOutput.write(Data("\(line)\n".utf8)) }
 
-@MainActor final class Receiver: NSObject, NSTextFieldDelegate {
+@MainActor final class Receiver: NSObject, NSTextFieldDelegate, NSMenuDelegate {
   let field: NSTextField
   init(_ field: NSTextField) { self.field = field }
   func controlTextDidChange(_ note: Notification) { log("text \(field.stringValue)") }
   @objc func finish() { log("clicked Finish") }
+  @objc func step(_ sender: NSStepper) { log("stepper \(sender.integerValue)") }
+  @objc func inspect() { log("menu Inspect") }
+  @objc func confirm() { log("confirmed \(field.stringValue)") }
+  func menuWillOpen(_ menu: NSMenu) { log("menu opened") }
+  func menuDidClose(_ menu: NSMenu) { log("menu closed") }
   // A label that shows up 0.6 s after the press and goes 0.6 s after that, for wait.
   @objc func later() {
     let label = NSTextField(labelWithString: "ready")
@@ -105,6 +110,17 @@ if background {
 } else {
   button.target = receiver
   button.action = #selector(Receiver.finish)
+  let stepper = NSStepper(frame: NSRect(x: 320, y: 10, width: 19, height: 27))
+  stepper.identifier = NSUserInterfaceItemIdentifier("stepper")
+  stepper.maxValue = 10
+  stepper.target = receiver
+  stepper.action = #selector(Receiver.step(_:))
+  window.contentView?.addSubview(stepper)
+  pad.menu = NSMenu()
+  pad.menu?.addItem(withTitle: "Inspect", action: #selector(Receiver.inspect), keyEquivalent: "").target = receiver
+  pad.menu?.delegate = receiver
+  field.target = receiver
+  field.action = #selector(Receiver.confirm)
   let later = NSButton(title: "Later", target: receiver, action: #selector(Receiver.later))
   later.frame = NSRect(x: 112, y: 8, width: 100, height: 31)
   window.contentView?.addSubview(later)

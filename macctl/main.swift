@@ -80,6 +80,12 @@ func value(_ el: AXUIElement) -> Any? {
   }
 }
 
+func actions(_ el: AXUIElement) -> [String] {
+  var names: CFArray?
+  guard AXUIElementCopyActionNames(el, &names) == .success else { return [] }
+  return names as? [String] ?? []
+}
+
 // Everything `get` reports about one element.
 func details(_ el: AXUIElement) -> Object {
   var result = describe(el)
@@ -92,6 +98,7 @@ func details(_ el: AXUIElement) -> Object {
     if let flag = attr(el, key) as? Bool { result[field] = flag }
   }
   if let value = value(el) { result["value"] = value }
+  result["actions"] = actions(el)
   return result
 }
 
@@ -574,15 +581,27 @@ func inputCounts() -> [UInt32] {
       pinnedBounds = try bounds(win)
       try check()
       return frameInfo(win)
-    case "press", "focus":
+    case "press":
+      let action = req["action"] ?? kAXPressAction
+      guard let action = action as? String,
+        [
+          kAXPressAction, kAXShowMenuAction, kAXIncrementAction, kAXDecrementAction, kAXRaiseAction,
+          kAXConfirmAction, kAXCancelAction,
+        ].contains(action)
+      else { throw Failure("bad_action") }
+      guard let win = main else { throw Failure("no_window") }
+      let el = try match(win, req)
+      try require(actions(el).contains(action), "action_unsupported")
+      try check()
+      try require(AXUIElementPerformAction(el, action as CFString) == .success, "ax_action_failed")
+      return value(el).map { ["value": $0] } ?? [:]
+    case "focus":
       guard let win = main else { throw Failure("no_window") }
       let el = try match(win, req)
       try check()
-      let err =
-        op == "press"
-        ? AXUIElementPerformAction(el, kAXPressAction as CFString)
-        : AXUIElementSetAttributeValue(el, kAXFocusedAttribute as CFString, kCFBooleanTrue)
-      try require(err == .success, "ax_action_failed")
+      try require(
+        AXUIElementSetAttributeValue(el, kAXFocusedAttribute as CFString, kCFBooleanTrue) == .success,
+        "ax_action_failed")
     case "key": try key(req["key"] as? String ?? "")
     case "type": try type(req["text"])
     case "click", "drag", "scroll": try pointer(req, op)
@@ -672,7 +691,7 @@ func inputCounts() -> [UInt32] {
                       compose/clear (match, text, ready), Numbers select (cell), scroll (fraction).
       Without a verb: one JSON object per line on stdin. Stops at the first error.
       Ops: status, tree, activate, pin, get (match), wait (match, until or field and equals, timeout),
-           press/focus (match), key (key), click (at or px, button,
+           press (match, action), focus (match), key (key), click (at or px, button,
            count, hold), drag (at or px, to or toPx), scroll (at or px, dx, dy), paste (text or files),
            type (text), copy, capture (path).
       Default mode requires the frontmost app for input. click, drag, scroll, key, paste and type with
