@@ -21,6 +21,18 @@ export function framing(box: Box, area: Area, margin: number, max: number): View
   return centered(box, area, k);
 }
 
+/**
+ * How a page opens: whole, or, where whole it would be a sliver (a long table), as wide as fits
+ * and from its top, since that is where it is read from.
+ */
+export function opening(box: Box, area: Area, margin: number, max: number): View {
+  const whole = framing(box, area, margin, max);
+  const width = area.right - area.left;
+  if (box.width * whole.k > width / 3) return whole;
+  const wide = framing({ ...box, height: 1 }, area, margin, max);
+  return { ...wide, y: area.top + Math.min(margin, width / 12) - box.y * wide.k };
+}
+
 /** `box` in the middle of `area` at zoom `k`. */
 export function centered(box: Box, area: Area, k: number): View {
   return { k, x: (area.left + area.right) / 2 - (box.x + box.width / 2) * k, y: (area.top + area.bottom) / 2 - (box.y + box.height / 2) * k };

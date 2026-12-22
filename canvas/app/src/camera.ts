@@ -1,4 +1,4 @@
-import { type Area, between, type Box, centered, framing, type View, zoomed } from "@/geometry";
+import { type Area, between, type Box, centered, framing, opening, type View, zoomed } from "@/geometry";
 
 export type { View } from "@/geometry";
 
@@ -16,8 +16,8 @@ const still = matchMedia("(prefers-reduced-motion: reduce)");
  * pointer: until then it is still a click on whatever is under it. `dragged` tells the click that
  * ends a drag from one that is meant.
  *
- * Until someone moves it, the camera keeps the whole world fitted, as the world and the viewport
- * change size: pictures and live updates arrive after the first frame. `auto` says it still does.
+ * Until someone moves it, the camera keeps the world fitted, as the world and the viewport change
+ * size: pictures and live updates arrive after the first frame. `auto` says it still does.
  */
 export class Camera {
   static readonly SLOP = { mouse: 3, touch: 8 };
@@ -25,6 +25,8 @@ export class Camera {
   static readonly SETTLE = 200;
   view: View;
   auto = false;
+  /** How it is kept fitted: as a page opens, until someone asks for the whole of it. */
+  private fitting = opening;
   dragged = false;
   /** What the panels over the viewport cover, on each side. */
   insets: Area = { left: 0, top: 0, right: 0, bottom: 0 };
@@ -49,7 +51,7 @@ export class Camera {
     if (view) this.apply();
     else {
       this.auto = true;
-      this.fit(false);
+      this.refit(false);
     }
   }
 
@@ -98,12 +100,18 @@ export class Camera {
   }
 
   /** The whole world in view, never larger than life. */
-  fit(animated = true) {
+  fit() {
+    this.fitting = framing;
+    this.refit();
+  }
+
+  /** Fits the world again, to the room and the size there is now. */
+  refit(animated = true) {
     const width = this.world.offsetWidth;
     const height = this.world.offsetHeight;
     if (!width || !height || !this.viewport.clientWidth) return;
     // Room for the names above the first row (labels.ts).
-    this.go(framing({ x: 0, y: 0, width, height }, this.area, 40, 1), animated, true);
+    this.go(this.fitting({ x: 0, y: 0, width, height }, this.area, 40, 1), animated, true);
   }
 
   /** Moves and zooms so `box`, in the world, fills most of what no panel covers, never past life size. */
@@ -257,7 +265,7 @@ export class Camera {
       ["click", this.click, { capture: true }],
     ];
     for (const [name, listener, options] of listeners) this.viewport.addEventListener(name, listener, options);
-    const resized = new ResizeObserver(() => this.auto && this.fit(false));
+    const resized = new ResizeObserver(() => this.auto && this.refit(false));
     resized.observe(this.world);
     resized.observe(this.viewport);
     return () => {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { between, framing, onScreen, type View, zoomed } from "./geometry.ts";
+import { between, framing, onScreen, opening, type View, zoomed } from "./geometry.ts";
 
 const area = { left: 248, top: 0, right: 1200, bottom: 744 };
 const near = (a: number, b: number, off = 0.01) => assert.ok(Math.abs(a - b) < off, `${a} is not ${b}`);
@@ -11,6 +11,15 @@ test("a framed box is in the middle of what no panel covers, inside its margin",
   near(on.x + on.width / 2, (area.left + area.right) / 2);
   near(on.y + on.height / 2, (area.top + area.bottom) / 2);
   assert.ok(on.y >= 60 && on.height <= area.bottom - 120);
+});
+
+test("a long table opens at a size it can be read at, from its top; a page that shows whole does so", () => {
+  const table = { x: 0, y: 0, width: 1100, height: 9000 };
+  const on = onScreen(table, opening(table, area, 40, 1));
+  near(on.y, 40);
+  assert.ok(on.width > 800 && on.x >= area.left && on.x + on.width <= area.right);
+  const page = { x: 0, y: 0, width: 16000, height: 10000 };
+  assert.deepEqual(opening(page, area, 40, 1), framing(page, area, 40, 1));
 });
 
 test("a small box is not blown up past the largest zoom asked for", () => {

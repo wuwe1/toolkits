@@ -451,7 +451,7 @@ function Canvas({
     if (!camera) return;
     camera.insets = insets;
     // Hiding the layers makes room; selecting something does not move the canvas under the pointer.
-    if (camera.auto && before.left !== insets.left) camera.fit();
+    if (camera.auto && before.left !== insets.left) camera.refit();
     // On a phone the panel comes up over what was just selected.
     const box = stage.scene.box(selection.selected);
     if (!docked && box && !visible(onScreen(box, camera.view), camera.area)) camera.center(box);
