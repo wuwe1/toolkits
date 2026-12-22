@@ -1,8 +1,9 @@
 import { ChevronRight, LoaderCircle, TriangleAlert } from "lucide-react";
-import { type ReactNode, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { useWide } from "@/wide";
 import type { Problem, View, ViewBoard } from "../../server/view.ts";
 
 const warning = "text-amber-600 dark:text-amber-400";
@@ -161,9 +162,6 @@ export function ProblemList({ view, problems, onGo }: { view: View; problems: Pr
   );
 }
 
-const wide = matchMedia("(min-width: 768px)");
-const useWide = () => useSyncExternalStore((change) => (wide.addEventListener("change", change), () => wide.removeEventListener("change", change)), () => wide.matches);
-
 /**
  * The layers panel's one line about problems: a count, opening the list beside the panel on a
  * wide screen, from the bottom on a phone. Nothing about them is open until asked.
@@ -212,34 +210,14 @@ export function ProblemsButton({ view, onGo }: { view: View; onGo: (problem: Pro
   );
 }
 
-/**
- * A small warning chip beside a frame's name; it opens the problems it stands for. Sized in em,
- * so it grows with the name it sits by.
- */
+/** A small warning chip beside a frame's name; it opens the problems it stands for. */
 export function ProblemChip({ problems, label }: { problems: Problem[]; label?: string }) {
-  const [open, setOpen] = useState(false);
-  const touched = useRef(false);
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover>
       <PopoverTrigger asChild>
         <button
           type="button"
-          // On the canvas a mouse pans from anything outside a board; a touch pans from anywhere, so a tap opens it here.
-          data-board
-          className={cn(
-            "inline-flex h-[1.6em] flex-none items-center gap-[0.3em] self-center rounded-full bg-amber-500/12 px-[0.55em] text-[0.8em] leading-none font-medium hover:bg-amber-500/20",
-            warning,
-          )}
-          onPointerDown={(event) => {
-            if (event.pointerType === "mouse") return;
-            touched.current = true;
-            setOpen((o) => !o);
-          }}
-          onClick={(event) => {
-            // A touch already toggled it on pointerdown; the click after it, if it arrives, would toggle it back.
-            if (touched.current) event.preventDefault();
-            touched.current = false;
-          }}
+          className={cn("inline-flex h-4 flex-none items-center gap-1 rounded-full bg-amber-500/15 px-1.5 text-[10px] leading-none font-medium hover:bg-amber-500/25", warning)}
         >
           <TriangleAlert className="size-[1em]" />
           {label ?? (problems.length > 1 ? problems.length : null)}
@@ -278,12 +256,12 @@ export function ProblemBody({ problem, children }: { problem: Problem; children?
   );
 }
 
-const hole = "w-[360px] cursor-auto rounded-2xl border-2 border-dashed border-foreground/15 bg-foreground/[0.02] p-5 text-muted-foreground";
+const hole = "w-[360px] rounded-2xl border-2 border-dashed border-foreground/15 bg-foreground/[0.02] p-5 text-muted-foreground";
 
 /** Where a cell's fragment would be: a dashed frame saying why it is not there. */
 export function Hole({ problem }: { problem: Problem }) {
   return (
-    <div data-board className={hole}>
+    <div className={hole}>
       <ProblemBody problem={problem} />
     </div>
   );
@@ -292,7 +270,7 @@ export function Hole({ problem }: { problem: Problem }) {
 /** Where a cell's fragment will be, once its adapter has run. */
 export function Waiting() {
   return (
-    <div data-board className={cn(hole, "grid h-40 place-items-center")}>
+    <div className={cn(hole, "grid h-40 place-items-center")}>
       <Updating className="size-6" />
     </div>
   );

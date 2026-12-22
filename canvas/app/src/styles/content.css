@@ -103,3 +103,6 @@
 .content .sequence .step.reply.right .arrow::after { border-left-color: var(--muted-foreground); }
 .content .sequence .step.reply.left .arrow::after { border-right-color: var(--muted-foreground); }
 .content .sequence .note { margin-top: 8px; padding: 6px 10px; width: max-content; max-width: 320px; transform: translateX(-50%); position: relative; z-index: 1; font-size: 12px; line-height: 1.4; background: var(--muted); border-radius: 8px; text-align: center; }
+
+/* Too far out to read (camera.ts): what is only words leaves the lines and pictures to be seen. */
+[data-far] .near-only { visibility: hidden; }

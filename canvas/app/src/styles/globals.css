@@ -16,6 +16,10 @@
     --color-sidebar-primary: var(--sidebar-primary);
     --color-sidebar-foreground: var(--sidebar-foreground);
     --color-sidebar: var(--sidebar);
+    --color-canvas: var(--canvas);
+    --color-section: var(--section);
+    --color-select: var(--select);
+    --shadow-panel: 0 0 0.5px rgb(0 0 0 / 0.18), 0 3px 8px rgb(0 0 0 / 0.1), 0 1px 3px rgb(0 0 0 / 0.1);
     --color-area-1: var(--area-1);
     --color-area-2: var(--area-2);
     --color-area-3: var(--area-3);
@@ -52,6 +56,11 @@
 }
 
 :root {
+    /* The canvas is darker than a white screen and lighter than a black one, so a picture's edge
+       shows in either theme with no line around it. */
+    --canvas: #ededed;
+    --section: #e3e3e3;
+    --select: #0d99ff;
     --background: oklch(1 0 0);
     --foreground: oklch(0.145 0 0);
     --card: oklch(1 0 0);
@@ -93,19 +102,22 @@
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
+    --canvas: #1e1e1e;
+    --section: #282828;
+    --select: #0c8ce9;
+    --background: #2c2c2c;
     --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
+    --card: #2c2c2c;
     --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
+    --popover: #2c2c2c;
     --popover-foreground: oklch(0.985 0 0);
     --primary: oklch(0.922 0 0);
     --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
+    --secondary: #3d3d3d;
     --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
+    --muted: #3d3d3d;
     --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
+    --accent: #3d3d3d;
     --accent-foreground: oklch(0.985 0 0);
     --destructive: oklch(0.704 0.191 22.216);
     --border: oklch(1 0 0 / 10%);

@@ -55,7 +55,7 @@ export type ViewFlow = {
   width: number;
   height: number;
   /** A screen in a group has its frame's id as `frame`; one in none is its own frame. */
-  nodes: { id: string; title: string; picture: Picture; x: number; y: number; frame: string }[];
+  nodes: { id: string; title: string; picture: Picture; x: number; y: number; frame: string; source?: string }[];
   /** The variants of one page, framed together under the page's name. */
   groups: { id: string; title: string; x: number; y: number; width: number; height: number }[];
   /**
@@ -63,6 +63,8 @@ export type ViewFlow = {
    * into; `kind: "back"` returns to where the person came from.
    */
   edges: { from: string; to: string; path: string; head: string; label?: FlowLabel; area?: string; kind?: "back" }[];
+  /** Every way from one screen or group to another as the adapter gave it, before arrows between frames were merged. */
+  links: { from: string; to: string; label?: string; kind?: "back" }[];
   /** The tab bar every screen shares, in tab order, each tab to a frame; empty when the flow has none. */
   tabs: { label: string; to: string }[];
   /** The areas arrows are colored by, in color order; an edge into any other has no color. Empty when the flow has none. */

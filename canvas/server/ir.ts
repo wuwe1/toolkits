@@ -97,9 +97,9 @@ export const MAX_AREAS = 3;
 
 /**
  * A screen; `group` puts it beside the other variants of its page. `area` is for a screen in no
- * group; a group's screens are in the group's area.
+ * group; a group's screens are in the group's area. `source` is the code that draws it.
  */
-export type FlowNode = { id: string; title: string; image: Image; group?: string; area?: string };
+export type FlowNode = { id: string; title: string; image: Image; group?: string; area?: string; source?: Source };
 
 /**
  * One page drawn in several variants (empty, with something in it), side by side in one frame.
@@ -373,7 +373,7 @@ function block(value: Json, path: string): Block {
         if (group !== undefined && node.area !== undefined) {
           fail(`${p}.area`, `a screen in group "${group}" is in the group's area; set "area" on the group and leave it off the screen`);
         }
-        return { id, title: string(node.title, `${p}.title`), image: image(picture, `${p}.image`), ...defined({ group, area: area(node.area, `${p}.area`) }) };
+        return { id, title: string(node.title, `${p}.title`), image: image(picture, `${p}.image`), ...defined({ group, area: area(node.area, `${p}.area`), source: optional(node.source, (v) => source(v, `${p}.source`)) }) };
       });
       const end = (v: Json, q: string) => {
         const id = string(v, q);

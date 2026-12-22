@@ -1,14 +1,16 @@
 import { PanelBottom } from "lucide-react";
-import { type MouseEvent, type PointerEvent, type ReactNode, useState } from "react";
-import { Caption, Picture, Section } from "@/Board";
+import { memo, type PointerEvent, type ReactNode, useContext, useState } from "react";
+import { createPortal } from "react-dom";
+import { Picture, Section } from "@/Board";
 import { grow } from "@/grow";
 import { cn } from "@/lib/utils";
+import { LegendSlot } from "@/legend";
 import { childAnchor } from "@/outline";
+import { useFocus } from "@/selection";
 import type { ViewFlow } from "../../server/view.ts";
 
 // Up to the sizes the layout left room for (server/flow.ts).
 const LABEL_FONT = grow(15, 11.5, 30);
-const CAPTION_FONT = grow(13, 11, 26);
 const STROKE = grow(2, 1.4, 5);
 const HEAD_SCALE = "clamp(1, calc(0.7 / var(--zoom, 1)), 2.6)";
 /** How much thinner a back arrow is drawn than one that goes forward. */
@@ -30,24 +32,27 @@ type Hot = { tab: string } | { node: string } | { edge: number } | { area: strin
 const same = (a: Hot, b: Hot) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
- * Where each screen leads, laid out by the server: screens as frames, arrows between them with
- * what the person does on them, and the tab bar every screen shares as a legend. An arrow takes
- * the color of the area it leads into; one going back is faint. Pointing at a screen, an arrow,
- * a tab or an area brings forward what it touches.
+ * Where each screen leads, laid out by the server: screens as frames, and arrows between them with
+ * what the person does on them. An arrow takes the color of the area it leads into; one going back
+ * is faint. Pointing at a screen, an arrow or an entry of the legend brings forward what it
+ * touches; selecting a screen keeps it so.
  */
-export function Flow({ flow, title, note, anchor, badges }: { flow: ViewFlow; title: string; note?: string; anchor: string; badges?: ReactNode }) {
+export function Flow({ flow, anchor }: { flow: ViewFlow; anchor: string }) {
   const [hover, setHover] = useState<Hot>(null);
   // A tap has no hover; it pins a legend entry until tapped again.
   const [pinned, setPinned] = useState<Hot>(null);
-  const hot: Hot = hover ?? pinned;
-  const roots = new Set(flow.tabs.map((t) => t.to));
+  const legendSlot = useContext(LegendSlot);
+  // A catalog has no arrows to bring forward, and hundreds of screens not to draw again.
+  const focus = useFocus((a) => flow.edges.length > 0 && a.startsWith(`${anchor}#`));
+  const focused = focus && flow.nodes.find((n) => childAnchor(anchor, n.id) === focus)?.frame;
+  const hot: Hot = hover ?? pinned ?? (focus ? { node: focused || focus.slice(anchor.length + 1) } : null);
   const slots = new Map(flow.areas.map((a, i) => [a.id, i]));
   const color = (i: number) => {
     const edge = flow.edges[i];
     return edge.kind === "back" || !edge.area ? undefined : AREA[slots.get(edge.area) ?? -1];
   };
   const hasBack = flow.edges.some((e) => e.kind === "back");
-  const focusNode = hot && ("tab" in hot ? hot.tab : "node" in hot ? hot.node : null);
+  const tab = hot && "tab" in hot ? hot.tab : null;
   const lit = (i: number) => {
     const edge = flow.edges[i];
     if (!hot) return false;
@@ -62,46 +67,34 @@ export function Flow({ flow, title, note, anchor, badges }: { flow: ViewFlow; ti
   // Back arrows first, so the colored ones are drawn over them where they cross.
   const order = flow.edges.map((_, i) => i).sort((a, b) => Number(flow.edges[b].kind === "back") - Number(flow.edges[a].kind === "back"));
 
-  /** A legend entry: a mouse lights what it names while on it; a tap or a click pins it. */
-  const entry = (target: Hot, key: string, children: ReactNode) => {
-    const pin = () => setPinned((p) => (same(p, target) ? null : target));
-    return (
-      <button
-        key={key}
-        type="button"
-        data-board
-        className={cn(
-          "flex h-[1.85em] items-center gap-[0.45em] rounded-full px-[0.75em] text-[0.92em] leading-none font-medium ring-1 transition-colors",
-          same(hot, target) ? "bg-foreground text-background ring-foreground" : "bg-background text-foreground ring-border hover:ring-foreground/30",
-        )}
-        onPointerEnter={(event: PointerEvent) => event.pointerType === "mouse" && setHover(target)}
-        onPointerLeave={leave}
-        onPointerDown={(event: PointerEvent) => event.pointerType !== "mouse" && pin()}
-        onClick={(event: MouseEvent) => (event.nativeEvent as globalThis.PointerEvent).pointerType === "mouse" && pin()}
-      >
-        {children}
-      </button>
-    );
-  };
-
-  // In em, inside the section header, which sets the size as the canvas zooms.
-  const legendRow = "flex items-center gap-[0.4em] text-[0.72em] font-normal whitespace-nowrap text-muted-foreground";
-  const divider = <span className="mx-[0.3em] h-[1.1em] w-px bg-border" />;
-  const tabLegend = flow.tabs.length > 0 && (
-    <div className={legendRow}>
-      {divider}
-      <PanelBottom className="size-[1em]" aria-hidden />
-      <span className="mr-[0.2em]">Tab 栏</span>
-      {flow.tabs.map((tab) => entry({ tab: tab.to }, tab.to, tab.label))}
-    </div>
+  /** A legend entry: a mouse lights what it names while on it; a press pins it. */
+  const entry = (target: Hot, key: string, children: ReactNode) => (
+    <button
+      key={key}
+      type="button"
+      aria-pressed={same(pinned, target)}
+      className={cn(
+        "flex h-7 flex-none items-center gap-1.5 rounded-md px-2 text-[12px] leading-none font-medium whitespace-nowrap transition-colors max-md:h-9",
+        same(pinned, target) ? "bg-select text-white" : "hover:bg-foreground/[0.07]",
+      )}
+      onPointerEnter={(event: PointerEvent) => event.pointerType === "mouse" && setHover(target)}
+      onPointerLeave={leave}
+      onClick={() => setPinned((p) => (same(p, target) ? null : target))}
+    >
+      {children}
+    </button>
   );
-  const areaLegend = (flow.areas.length > 0 || hasBack) && (
-    <div className={legendRow}>
-      {divider}
+  const divider = <span className="mx-1 h-4 w-px flex-none bg-border" />;
+  const areas = flow.areas.length > 0 || hasBack;
+  const legend = (flow.tabs.length > 0 || areas) && (
+    <>
+      {flow.tabs.length > 0 && <PanelBottom className="mx-1 size-3.5 flex-none text-muted-foreground" aria-label="Tab 栏" />}
+      {flow.tabs.map((tab) => entry({ tab: tab.to }, tab.to, tab.label))}
+      {flow.tabs.length > 0 && areas && divider}
       {flow.areas.map((area, i) =>
         entry({ area: area.id }, area.id, (
           <>
-            <span className={cn("h-[0.2em] w-[1.1em] rounded-full", AREA[i].bg)} aria-hidden />
+            <span className={cn("h-[3px] w-3 rounded-full", AREA[i].bg)} aria-hidden />
             {area.title}
           </>
         )),
@@ -109,21 +102,16 @@ export function Flow({ flow, title, note, anchor, badges }: { flow: ViewFlow; ti
       {hasBack &&
         entry({ back: true }, "back", (
           <>
-            <span className="h-[0.12em] w-[1.1em] rounded-full bg-muted-foreground" aria-hidden />
+            <span className="h-0.5 w-3 rounded-full bg-muted-foreground" aria-hidden />
             返回
           </>
         ))}
-    </div>
-  );
-  const legend = (tabLegend || areaLegend) && (
-    <>
-      {tabLegend}
-      {areaLegend}
     </>
   );
 
   return (
-    <Section title={title} note={note} anchor={anchor} legend={legend} badges={badges}>
+    <Section anchor={anchor}>
+      {legend && legendSlot && createPortal(legend, legendSlot)}
       <div className="relative" style={{ width: flow.width, height: flow.height }}>
         <svg className="pointer-events-none absolute inset-0 overflow-visible" width={flow.width} height={flow.height} aria-hidden>
           {order.map((i) => {
@@ -163,13 +151,12 @@ export function Flow({ flow, title, note, anchor, badges }: { flow: ViewFlow; ti
               <div
                 key={i}
                 className={cn(
-                  "absolute flex flex-col items-center",
+                  "near-only absolute flex flex-col items-center",
                   { top: "justify-start", bottom: "justify-end", middle: "justify-center" }[edge.label.line],
                 )}
                 style={{ left: edge.label.x, top: edge.label.y, width: edge.label.width, height: edge.label.height }}
               >
                 <span
-                  data-board
                   className={cn(
                     "flex h-[1.7em] items-center rounded-full px-[0.8em] leading-none font-medium whitespace-nowrap shadow-xs ring-1 transition-[opacity,color,background-color]",
                     lit(i) ? "bg-foreground text-background" : "bg-background text-foreground",
@@ -185,53 +172,27 @@ export function Flow({ flow, title, note, anchor, badges }: { flow: ViewFlow; ti
               </div>
             ),
         )}
-        {flow.groups.map((group) => {
-          const focused = focusNode === group.id;
-          const faded = hot !== null && "tab" in hot && !focused;
-          return (
-            <div
-              key={group.id}
-              data-anchor={childAnchor(anchor, group.id)}
-              className={cn("absolute rounded-[40px] bg-muted/40 ring-1 ring-border transition-opacity", focused && "ring-2 ring-foreground/50", faded && "opacity-35")}
-              style={{ left: group.x, top: group.y, width: group.width, height: group.height }}
-              onPointerEnter={() => setHover({ node: group.id })}
-              onPointerLeave={leave}
-            >
-              <Caption
-                title={group.title}
-                icon={roots.has(group.id) && <PanelBottom className="size-[1em] opacity-70" aria-label="Tab 栏" />}
-                className={cn("absolute bottom-full left-0", focused && "text-foreground")}
-                style={{ fontSize: CAPTION_FONT }}
-              />
-            </div>
-          );
-        })}
-        {flow.nodes.map((node) => {
-          const inGroup = node.frame !== node.id;
-          const focused = !inGroup && focusNode === node.id;
-          const faded = hot !== null && "tab" in hot && focusNode !== node.frame;
-          return (
-            <figure
-              key={node.id}
-              data-anchor={childAnchor(anchor, node.id)}
-              className={cn("group/frame absolute m-0 transition-opacity", faded && "opacity-35")}
-              style={{ left: node.x, top: node.y }}
-              onPointerEnter={() => setHover({ node: node.frame })}
-              onPointerLeave={leave}
-            >
-              <Caption
-                title={node.title}
-                icon={!inGroup && roots.has(node.id) && <PanelBottom className="size-[1em] opacity-70" aria-label="Tab 栏" />}
-                className={cn("absolute bottom-full left-0", focused && "text-foreground")}
-                style={{ fontSize: CAPTION_FONT }}
-              />
-              <div data-board>
-                <Picture picture={node.picture} className={cn("transition-shadow", focused && "ring-2 ring-foreground/50")} />
-              </div>
-            </figure>
-          );
-        })}
+        {flow.groups.map((group) => (
+          <div
+            key={group.id}
+            data-anchor={childAnchor(anchor, group.id)}
+            data-frame={childAnchor(anchor, group.id)}
+            className={cn("absolute rounded-[40px] bg-foreground/[0.04] transition-opacity", tab !== null && tab !== group.id && "opacity-35")}
+            style={{ left: group.x, top: group.y, width: group.width, height: group.height }}
+          />
+        ))}
+        {flow.nodes.map((node) => (
+          <Screen key={node.id} node={node} anchor={childAnchor(anchor, node.id)} faded={tab !== null && tab !== node.frame} />
+        ))}
       </div>
     </Section>
   );
 }
+
+const Screen = memo(function Screen({ node, anchor, faded }: { node: ViewFlow["nodes"][number]; anchor: string; faded: boolean }) {
+  return (
+    <div data-anchor={anchor} data-frame={anchor} className={cn("absolute transition-opacity", faded && "opacity-35")} style={{ left: node.x, top: node.y }}>
+      <Picture picture={node.picture} />
+    </div>
+  );
+});

@@ -4,13 +4,14 @@ import type { Flow, FlowEdge, FlowNode } from "./ir.ts";
 import type { FlowLabel } from "./view.ts";
 
 /**
- * The viewer (app/src/Flow.tsx) draws a screen's name and an arrow's label larger as the canvas
- * zooms out, so they stay readable over a whole map, up to these sizes; the layout leaves room
- * for them at that size. Room above a screen for its name: up to 26px text and an 8px gap.
+ * Room above a screen for its name, which the viewer (app/src/labels.ts) writes at one size on
+ * screen however far out the canvas is zoomed: enough for it down to about a third of life size.
  */
-export const CAPTION = 40;
+export const CAPTION = 56;
 
-/** An arrow's label at its largest: one line of 30px text in a pill 1.7em tall, 0.8em padding. */
+/**
+ * An arrow's label at its largest, since the viewer (app/src/Flow.tsx) draws it larger as the canvas
+ * zooms out and the layout leaves room for that: one line of 30px text in a pill 1.7em tall, 0.8em padding. */
 const LABEL = { font: 30, height: 51, padding: 48, wide: 1, narrow: 0.56 };
 
 /** Wide enough for the label in the viewer's font; CJK runs about a full em, Latin about half. */
@@ -30,13 +31,89 @@ export type Point = { x: number; y: number };
 export type FlowLayout = {
   width: number;
   height: number;
-  nodes: { id: string; x: number; y: number }[];
-  groups: { id: string; x: number; y: number; width: number; height: number }[];
+  /** `frame` is the group a screen is drawn in, or the screen itself. */
+  nodes: { id: string; x: number; y: number; frame: string }[];
+  groups: { id: string; title: string; x: number; y: number; width: number; height: number }[];
   edges: { from: string; to: string; points: Point[]; label?: FlowLabel; area?: string; kind?: FlowEdge["kind"] }[];
 };
 
 /** Inside a group's frame: room around its screens and between them. Each screen's caption sits above it, in the frame. */
-export const GROUP = { padding: 32, gap: 64 };
+export const GROUP = { padding: 32, gap: 64, aspect: 2.5 };
+
+/**
+ * Boxes in rows, each with its caption above it, in the order given: left to right, and one that
+ * fits under the box before it goes there, so a small component does not take a phone screen's
+ * height. Rows stand `between` apart
+ * and wrap where the whole shows largest in a window `aspect` times as wide as tall.
+ */
+function rows(boxes: { width: number; height: number }[], gap: number, between: number, aspect: number): { at: Point[]; width: number; height: number } {
+  const wrap = (limit: number) => {
+    let [x, top, row, width] = [0, CAPTION, 0, 0];
+    let column = { width: 0, bottom: 0 };
+    const at = boxes.map((b) => {
+      const under = column.bottom + gap + CAPTION;
+      if (column.width >= b.width && under + b.height <= top + row) {
+        column.bottom = under + b.height;
+        return { x, y: under };
+      }
+      if (column.width) x += column.width + gap;
+      if (x > 0 && x + b.width > limit) [x, top, row] = [0, top + row + CAPTION + between, 0];
+      column = { width: b.width, bottom: top + b.height };
+      width = Math.max(width, x + b.width);
+      row = Math.max(row, b.height);
+      return { x, y: top };
+    });
+    return { at, width, height: top + row };
+  };
+  const widest = Math.max(...boxes.map((b) => b.width));
+  const all = boxes.reduce((sum, b) => sum + b.width + gap, 0);
+  let best = wrap(widest);
+  for (let limit = widest * 1.05; limit < all * 1.05; limit *= 1.05) {
+    const next = wrap(limit);
+    if (Math.max(next.width / aspect, next.height) < Math.max(best.width / aspect, best.height)) best = next;
+  }
+  return best;
+}
+
+/** From this many on, the pages a screen leads to are gathered into one frame. */
+const MANY = 4;
+
+/**
+ * Pages that one screen leads to and that lead nowhere but back, such as a settings list's, stood
+ * in a column of their own, each with two arrows: a map of 37 screens was four times as tall as
+ * wide. Gathered into a group named for that screen, one arrow leads to them all. What each arrow
+ * said is in the view's `links`.
+ */
+function gather(flow: Flow): Flow {
+  const tabs = new Set((flow.tabs ?? []).map((t) => t.to));
+  const leaves = new Map<string, FlowNode[]>();
+  for (const node of flow.nodes) {
+    if (node.group || tabs.has(node.id)) continue;
+    const into = flow.edges.filter((e) => e.to === node.id);
+    const out = flow.edges.filter((e) => e.from === node.id);
+    const others = new Set([...into.map((e) => e.from), ...out.map((e) => e.to)]);
+    if (!into.length || others.size !== 1 || others.has(node.id) || into.some((e) => e.kind === "back") || out.some((e) => e.kind !== "back")) continue;
+    const [parent] = others;
+    leaves.set(parent, [...(leaves.get(parent) ?? []), node]);
+  }
+  const home = new Map<string, string>();
+  const groups = [...(flow.groups ?? [])];
+  for (const [parent, nodes] of leaves) {
+    if (nodes.length < MANY) continue;
+    const id = `${parent}/pages`;
+    const title = [...flow.nodes, ...(flow.groups ?? [])].find((n) => n.id === parent)!.title;
+    const areas = new Set(nodes.map((n) => n.area));
+    groups.push({ id, title, ...(areas.size === 1 && nodes[0].area ? { area: nodes[0].area } : {}) });
+    for (const node of nodes) home.set(node.id, id);
+  }
+  if (!home.size) return flow;
+  return {
+    ...flow,
+    groups,
+    nodes: flow.nodes.map(({ area, ...node }) => (home.has(node.id) ? { ...node, group: home.get(node.id)! } : { ...node, ...(area ? { area } : {}) })),
+    edges: flow.edges.map(({ label, ...edge }) => (home.has(edge.to) || label === undefined ? edge : { ...edge, label })),
+  };
+}
 
 /** What an arrow or a tab that names `id` meets: the frame of the screen's group, or the screen. */
 export function frameOf(flow: Flow): (id: string) => string {
@@ -60,14 +137,9 @@ function frames(flow: Flow) {
   }
   return [...members].map(([id, nodes]) => {
     if (!titles.has(id)) return { id, title: nodes[0].title, group: false, width: nodes[0].image.width, height: nodes[0].image.height, at: [{ id, x: 0, y: 0 }] };
-    let x = GROUP.padding;
-    const at = nodes.map((n) => {
-      const placed = { id: n.id, x, y: GROUP.padding + CAPTION };
-      x += n.image.width + GROUP.gap;
-      return placed;
-    });
-    const height = GROUP.padding * 2 + CAPTION + Math.max(...nodes.map((n) => n.image.height));
-    return { id, title: titles.get(id)!, group: true, width: x - GROUP.gap + GROUP.padding, height, at };
+    const inside = rows(nodes.map((n) => n.image), GROUP.gap, GROUP.gap, GROUP.aspect);
+    const at = nodes.map((n, i) => ({ id: n.id, x: GROUP.padding + inside.at[i].x, y: GROUP.padding + inside.at[i].y }));
+    return { id, title: titles.get(id)!, group: true, width: inside.width + GROUP.padding * 2, height: inside.height + GROUP.padding * 2, at };
   });
 }
 
@@ -93,7 +165,8 @@ const elk = new elkjs.default();
  * between the layers, around the screens, never over them. The screens a tab bar shows come
  * first, in tab order: every screen leads to them, so they are where the map starts.
  */
-export async function layoutFlow(flow: Flow): Promise<FlowLayout> {
+export async function layoutFlow(given: Flow): Promise<FlowLayout> {
+  const flow = gather(given);
   const frame = frameOf(flow);
   const roots = [...new Set((flow.tabs ?? []).map((t) => frame(t.to)))];
   const placed = frames(flow);
@@ -166,8 +239,7 @@ export async function layoutFlow(flow: Flow): Promise<FlowLayout> {
   return {
     width: laid.width ?? 0,
     height: laid.height ?? 0,
-    nodes: placed.flatMap((f) => f.at.map((n) => ({ id: n.id, x: corner.get(f.id)!.x + n.x, y: corner.get(f.id)!.y + n.y }))),
-    groups: placed.filter((f) => f.group).map((f) => ({ id: f.id, ...corner.get(f.id)!, width: f.width, height: f.height })),
+    ...cornered(placed, (id) => corner.get(id)!),
     edges: arrows.map((edge, i) => {
       const e = edges.get(`e${i}`)!;
       const points = (e.sections ?? []).flatMap((s, j) => [...(j ? [] : [s.startPoint]), ...(s.bendPoints ?? []), s.endPoint]);
@@ -186,33 +258,28 @@ export async function layoutFlow(flow: Flow): Promise<FlowLayout> {
   };
 }
 
-/** Between frames laid out in rows, and between rows, besides the caption above each frame. */
-const SHELF = { gap: 96, aspect: 1.6 };
+/** The placed frames' screens and groups, each frame's corner given by `corner`. */
+function cornered(placed: ReturnType<typeof frames>, corner: (id: string) => Point): Pick<FlowLayout, "nodes" | "groups"> {
+  return {
+    nodes: placed.flatMap((f) => f.at.map((n) => ({ id: n.id, x: corner(f.id).x + n.x, y: corner(f.id).y + n.y, frame: f.id }))),
+    groups: placed.filter((f) => f.group).map((f) => ({ id: f.id, title: f.title, ...corner(f.id), width: f.width, height: f.height })),
+  };
+}
+
+/**
+ * Between frames laid out in rows. Rows stand further apart: a whole catalog fits a window at
+ * under a tenth of life size, and there each frame's name still needs its line above it.
+ */
+const SHELF = { gap: 96, between: 200, aspect: 1.6 };
 
 /**
  * Frames joined by nothing (a catalog of components): ELK's layers would put them all in one
- * column. They read left to right in the order given instead, a row wrapping at a width that makes
- * the whole about `aspect` wide, never narrower than the widest frame.
+ * column. They read left to right in rows instead.
  */
 function shelves(placed: ReturnType<typeof frames>): FlowLayout {
-  const area = placed.reduce((sum, f) => sum + (f.width + SHELF.gap) * (f.height + CAPTION + SHELF.gap), 0);
-  const limit = Math.max(...placed.map((f) => f.width), Math.sqrt(area * SHELF.aspect));
-  const corner = new Map<string, Point>();
-  let [x, y, row, width] = [0, CAPTION, 0, 0];
-  for (const f of placed) {
-    if (x > 0 && x + f.width > limit) [x, y, row] = [0, y + row + CAPTION + SHELF.gap, 0];
-    corner.set(f.id, { x, y });
-    width = Math.max(width, x + f.width);
-    row = Math.max(row, f.height);
-    x += f.width + SHELF.gap;
-  }
-  return {
-    width,
-    height: y + row,
-    nodes: placed.flatMap((f) => f.at.map((n) => ({ id: n.id, x: corner.get(f.id)!.x + n.x, y: corner.get(f.id)!.y + n.y }))),
-    groups: placed.filter((f) => f.group).map((f) => ({ id: f.id, ...corner.get(f.id)!, width: f.width, height: f.height })),
-    edges: [],
-  };
+  const { at, width, height } = rows(placed, SHELF.gap, SHELF.between, SHELF.aspect);
+  const corner = new Map(placed.map((f, i) => [f.id, at[i]]));
+  return { width, height, ...cornered(placed, (id) => corner.get(id)!), edges: [] };
 }
 
 /** Where a node goes in the order: tab roots first, in tab order, then the rest as given. */

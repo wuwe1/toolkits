@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type OutlineFrame, outline } from "../app/src/outline.ts";
+import { type OutlineFrame, outline, pathTo } from "../app/src/outline.ts";
 import type { View, ViewBoard } from "./view.ts";
 
 const picture = { light: "a.png", width: 402, height: 874 };
@@ -25,10 +25,11 @@ const boards: ViewBoard[] = [
       kind: "flow",
       width: 0,
       height: 0,
-      // Two variants of the terminal page share one group, so they are one row under the flow.
+      // Two variants of the terminal page share one group: one row under the flow, with theirs under it.
       nodes: [node("chat", "chat"), node("terminal-empty", "terminal"), node("terminal-offline", "terminal")],
       groups: [{ id: "terminal", title: "终端", x: 0, y: 0, width: 0, height: 0 }],
       edges: [],
+      links: [],
       tabs: [],
       areas: [],
     },
@@ -57,7 +58,14 @@ test("every row counts its direct children, at every level", () => {
   assert.deepEqual(page.frames.map(counts), [
     ["组件：哪个目录用到哪个目录声明的类型", 0, []],
     ["连接主机", 2, [["输入地址", 0, []], ["确认指纹", 0, []]]],
-    ["导航", 2, [["chat", 0, []], ["终端", 0, []]]],
+    ["导航", 2, [["chat", 0, []], ["终端", 2, [["terminal-empty", 0, []], ["terminal-offline", 0, []]]]]],
   ]);
   assert.equal(empty.frames.length, 0, "a number in a page's title is the title's, not a count");
+});
+
+test("the path to a screen names every row to open above it", () => {
+  const { frames } = outline(view)[0];
+  assert.deepEqual(pathTo(frames, "flow#terminal-offline").map((f) => f.title), ["导航", "终端"]);
+  assert.deepEqual(pathTo(frames, "flow"), []);
+  assert.deepEqual(pathTo(frames, "gone"), []);
 });

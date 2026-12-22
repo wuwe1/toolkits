@@ -3,7 +3,7 @@ import type { View, ViewBoard, ViewFlow } from "../../server/view.ts";
 /** Where a reference or a search lands on one screen inside a storyboard or a flow. */
 export const childAnchor = (board: string, key: string | number) => `${board}#${key}`;
 
-export type Kind = ViewBoard["content"]["kind"] | "declaration" | "table" | "list" | "diagram" | "sequence" | "screen";
+export type Kind = ViewBoard["content"]["kind"] | "declaration" | "table" | "list" | "diagram" | "sequence" | "screen" | "group";
 
 /** A frame as the layers panel lists it: what it is, where it lands, the screens inside it. */
 export type OutlineFrame = { title: string; anchor: string; kind: Kind; children: OutlineFrame[] };
@@ -22,22 +22,34 @@ export function outline(view: View): OutlinePage[] {
         content.kind === "storyboard"
           ? content.frames.map((f, i) => ({ title: f.title, anchor: childAnchor(board.id, i), kind: "screen" as const, children: [] }))
           : content.kind === "flow"
-            ? flowFrames(content).map((f) => ({ title: f.title, anchor: childAnchor(board.id, f.id), kind: "screen" as const, children: [] }))
+            ? flowFrames(board.id, content)
             : [];
       return { title: board.title, anchor: board.id, kind, children };
     }),
   }));
 }
 
-/** A flow's frames as the layers panel lists them: a group once, under its page's name, in the order its first screen is given. */
-function flowFrames(flow: ViewFlow): { id: string; title: string }[] {
-  const groups = new Map(flow.groups.map((g) => [g.id, g.title]));
-  const seen = new Set<string>();
-  return flow.nodes.flatMap((n) => {
-    if (seen.has(n.frame)) return [];
-    seen.add(n.frame);
-    return [{ id: n.frame, title: groups.get(n.frame) ?? n.title }];
-  });
+/** A flow's frames as the layers panel lists them, in the order each one's first screen is given: a group, with its screens under it, or a screen in none. */
+function flowFrames(board: string, flow: ViewFlow): OutlineFrame[] {
+  const groups = new Map<string, OutlineFrame>(flow.groups.map((g) => [g.id, { title: g.title, anchor: childAnchor(board, g.id), kind: "group", children: [] }]));
+  const listed = new Set<OutlineFrame>();
+  for (const node of flow.nodes) {
+    const screen: OutlineFrame = { title: node.title, anchor: childAnchor(board, node.id), kind: "screen", children: [] };
+    const group = groups.get(node.frame);
+    group?.children.push(screen);
+    listed.add(group ?? screen);
+  }
+  return [...listed];
+}
+
+/** The frames that hold `anchor`, outermost first; empty when it is at the top or nowhere. */
+export function pathTo(frames: OutlineFrame[], anchor: string): OutlineFrame[] {
+  for (const frame of frames) {
+    if (frame.children.some((c) => c.anchor === anchor)) return [frame];
+    const path = pathTo(frame.children, anchor);
+    if (path.length) return [frame, ...path];
+  }
+  return [];
 }
 
 /**

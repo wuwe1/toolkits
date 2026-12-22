@@ -235,3 +235,46 @@ test("frames joined by nothing read left to right in rows, in the order given, n
   assert.ok(new Set(frames.map((f) => f.y)).size > 1, "it wraps instead of running on in one row");
   assert.ok(laid.width < laid.height * 3, "roughly as wide as it is tall, not one long strip");
 });
+
+test("a group of many variants wraps into rows instead of one long strip", async () => {
+  const many = Array.from({ length: 30 }, (_, i) => ({ ...node(`v${i}`), group: "all" }));
+  const laid = await layoutFlow({ kind: "flow", groups: [{ id: "all", title: "全部" }], nodes: many, edges: [] });
+  const [frame] = laid.groups;
+  assert.ok(frame.width / frame.height < GROUP.aspect * 1.5, `${frame.width} × ${frame.height}`);
+  const boxes = laid.nodes.map((n) => ({ x: n.x, y: n.y - CAPTION, width: image.width, height: image.height + CAPTION }));
+  for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) assert.ok(!overlaps(a, b));
+  for (const b of boxes) assert.ok(b.x >= frame.x && b.y >= frame.y && b.x + b.width <= frame.x + frame.width && b.y + b.height <= frame.y + frame.height);
+  assert.deepEqual(laid.nodes.map((n) => n.id), [...laid.nodes].sort((a, b) => a.y - b.y || a.x - b.x).map((n) => n.id), "they read in the order given");
+});
+
+test("the pages one screen leads to that lead nowhere else share a frame, and one arrow leads to it", async () => {
+  const leaves = ["about", "voice", "model", "usage"];
+  const list: Flow = {
+    kind: "flow",
+    nodes: [node("chat"), node("settings"), ...leaves.map((id) => ({ ...node(id), area: "app" })), node("other")],
+    areas: [{ id: "app", title: "设置" }],
+    edges: [
+      { from: "chat", to: "settings" },
+      ...leaves.flatMap((id) => [{ from: "settings", to: id, label: id }, { from: id, to: "settings", kind: "back" as const }]),
+      { from: "settings", to: "other" },
+      { from: "other", to: "chat" },
+    ],
+  };
+  const laid = await layoutFlow(list);
+  assert.deepEqual(laid.groups.map((g) => g.title), ["settings"], "named for the screen that leads there");
+  assert.deepEqual(laid.nodes.filter((n) => n.frame === laid.groups[0].id).map((n) => n.id), leaves, "a screen that leads elsewhere stays out");
+  const between = laid.edges.filter((e) => e.from === "settings" && e.to === laid.groups[0].id);
+  assert.equal(between.length, 1);
+  assert.equal(between[0].area, "app");
+  const three = await layoutFlow({ ...list, nodes: list.nodes.filter((n) => n.id !== "usage"), edges: list.edges.filter((e) => e.to !== "usage" && e.from !== "usage") });
+  assert.equal(three.groups.length, 0, "a few pages stay on their own");
+});
+
+test("a component that fits under the one before it goes there, not beside the row's tallest", async () => {
+  const sized = (id: string, height: number) => ({ ...node(id), image: { ...image, height } });
+  const laid = await layoutFlow({ kind: "flow", nodes: [sized("page", 874), sized("bubble", 120), sized("chip", 60), sized("sheet", 874)], edges: [] });
+  const [, bubble, chip, sheet] = laid.nodes;
+  assert.equal(chip.x, bubble.x);
+  assert.ok(chip.y >= bubble.y + 120 + CAPTION);
+  assert.ok(sheet.x > chip.x || sheet.y > chip.y, "what comes next does not go back under");
+});

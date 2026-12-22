@@ -1,29 +1,8 @@
 import { Command as CommandPrimitive } from "cmdk";
-import {
-  ArrowLeftRight,
-  Braces,
-  ChevronRight,
-  File,
-  Frame,
-  GalleryHorizontalEnd,
-  Image,
-  List,
-  type LucideIcon,
-  Monitor,
-  Moon,
-  Network,
-  PanelLeftClose,
-  Search,
-  Smartphone,
-  SquareDashed,
-  Sun,
-  Table2,
-  Workflow,
-  X,
-} from "lucide-react";
-import { type RefObject, useEffect, useMemo, useState } from "react";
+import { Braces, ChevronRight, File, type LucideIcon, Monitor, Moon, PanelLeftClose, Search, Sun, X } from "lucide-react";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import { shortcut } from "@/commands";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
 import { InputGroup, InputGroupAddon, InputGroupButton } from "@/components/ui/input-group";
 import { Kbd } from "@/components/ui/kbd";
@@ -31,29 +10,16 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { type Kind, match, type OutlineFrame, outline } from "@/outline";
+import { ICONS } from "@/kinds";
+import { match, type OutlineFrame, type OutlinePage, pathTo } from "@/outline";
 import { ProblemsButton, Updating } from "@/Problems";
+import { selection, useSelected, useStanding } from "@/selection";
 import type { Theme } from "@/theme";
-import { shortcut } from "@/ZoomControl";
 import type { Problem, View } from "../../server/view.ts";
-
-const ICONS: Record<Kind, LucideIcon> = {
-  declaration: Braces,
-  table: Table2,
-  list: List,
-  diagram: Network,
-  sequence: ArrowLeftRight,
-  html: Frame,
-  image: Image,
-  storyboard: GalleryHorizontalEnd,
-  flow: Workflow,
-  screen: Smartphone,
-  missing: SquareDashed,
-  waiting: SquareDashed,
-};
 
 export type SidebarProps = {
   view: View;
+  pages: OutlinePage[];
   page: number;
   theme: Theme;
   setTheme: (theme: Theme) => void;
@@ -92,7 +58,7 @@ export function Sidebar(props: SidebarProps) {
           </TooltipTrigger>
           <TooltipContent side="right">
             隐藏侧栏
-            <Kbd>{shortcut("\\")}</Kbd>
+            <Kbd>{shortcut("panel")}</Kbd>
           </TooltipContent>
         </Tooltip>
       </header>
@@ -124,7 +90,7 @@ export function Sidebar(props: SidebarProps) {
                   <X />
                 </InputGroupButton>
               ) : (
-                <Kbd className="hidden md:inline-flex">{shortcut("K")}</Kbd>
+                <Kbd className="hidden md:inline-flex">{shortcut("search")}</Kbd>
               )}
             </InputGroupAddon>
           </InputGroup>
@@ -141,14 +107,12 @@ export function Sidebar(props: SidebarProps) {
 }
 
 /** What matches the search, by kind; arrow keys move through it, Enter goes there. */
-function Results({ view, onPage, onReveal, onDetail }: SidebarProps) {
-  const pages = useMemo(() => outline(view), [view]);
-  const frames = pages.flatMap((p) =>
-    p.frames.flatMap((f) => [
-      { frame: f, page: p, context: p.title },
-      ...f.children.map((child) => ({ frame: child, page: p, context: f.title })),
-    ]),
-  );
+function Results({ view, pages, onPage, onReveal, onDetail }: SidebarProps) {
+  const frames = useMemo(() => {
+    const all = (some: OutlineFrame[], page: OutlinePage, context: string): { frame: OutlineFrame; page: OutlinePage; context: string }[] =>
+      some.flatMap((frame) => [{ frame, page, context }, ...all(frame.children, page, frame.title)]);
+    return pages.flatMap((p) => all(p.frames, p, p.title));
+  }, [pages]);
   return (
     <CommandList className="max-h-none min-h-0 flex-1 px-1.5 pb-2">
       <CommandEmpty className="py-8 text-[13px] text-muted-foreground">没有结果</CommandEmpty>
@@ -185,70 +149,98 @@ function Results({ view, onPage, onReveal, onDetail }: SidebarProps) {
   );
 }
 
-const row = "flex h-7 max-md:h-10 max-md:text-[15px] w-full min-w-0 items-center gap-1.5 rounded-md pr-2 text-left text-[13px] transition-colors hover:bg-foreground/[0.05]";
+const row = "flex h-7 max-md:h-10 max-md:text-[15px] w-full min-w-0 items-center gap-1.5 rounded-[5px] pr-2 text-left text-[12px]";
+const heading = "px-4 pt-2.5 pb-1 text-[11px] font-medium text-muted-foreground";
 
-/** Every page, and under one the frames on it; the current page starts open. */
-function Tree({ view, page, onPage, onReveal }: SidebarProps) {
-  const pages = useMemo(() => outline(view), [view]);
-  const [open, setOpen] = useState(() => new Set([page]));
-  useEffect(() => setOpen((o) => (o.has(page) ? o : new Set(o).add(page))), [page]);
-  const toggle = (i: number) =>
-    setOpen((o) => {
-      const next = new Set(o);
-      if (!next.delete(i)) next.add(i);
-      return next;
-    });
-  return (
-    <ScrollArea className="min-h-0 flex-1">
-      <div className="px-4 pt-1 pb-1.5 text-[11px] font-medium text-muted-foreground">页面</div>
-      <nav className="flex flex-col gap-px px-1.5 pb-2">
-        {pages.map((p) => (
-          <Collapsible key={p.index} open={open.has(p.index)} onOpenChange={() => toggle(p.index)}>
-            <div
-              className={cn(row, "group/page pl-0.5", p.index === page && "bg-foreground/[0.07] font-medium hover:bg-foreground/[0.09]")}
-              aria-current={p.index === page ? "page" : undefined}
-            >
-              <CollapsibleTrigger asChild>
-                <button type="button" className="grid size-6 flex-none place-items-center rounded text-muted-foreground hover:text-foreground" aria-label={open.has(p.index) ? "收起" : "展开"}>
-                  <ChevronRight className={cn("size-3.5 transition-transform", open.has(p.index) && "rotate-90")} />
-                </button>
-              </CollapsibleTrigger>
-              <button type="button" className="flex h-full min-w-0 flex-1 items-center gap-1.5" title={p.title} onClick={() => onPage(p.index)}>
-                <span className="truncate">{p.title}</span>
-                <Count of={p.frames} />
-              </button>
-            </div>
-            <CollapsibleContent>
-              <div className="flex flex-col gap-px py-px">
-                {p.frames.map((f) => (
-                  <FrameRow key={f.anchor} frame={f} depth={1} onReveal={(anchor) => onReveal(p.index, anchor)} />
-                ))}
-              </div>
-            </CollapsibleContent>
-          </Collapsible>
-        ))}
-      </nav>
-    </ScrollArea>
-  );
-}
-
-function FrameRow({ frame, depth, onReveal }: { frame: OutlineFrame; depth: number; onReveal: (anchor: string) => void }) {
-  const Icon = ICONS[frame.kind];
+/** The pages, and under them the layers of the one shown, as a design tool has them. */
+function Tree({ pages, page, onPage, onReveal }: SidebarProps) {
+  const frames = pages[page]?.frames ?? [];
+  // A page of one board is that board: its frames stand at the top.
+  const layers = frames.length === 1 && frames[0].children.length ? frames[0].children : frames;
   return (
     <>
-      <button type="button" className={cn(row, "text-foreground/85")} style={{ paddingLeft: 8 + depth * 18 }} title={frame.title} onClick={() => onReveal(frame.anchor)}>
-        <Icon className="size-3.5 flex-none text-muted-foreground" />
-        <span className="truncate">{frame.title}</span>
-        <Count of={frame.children} />
-      </button>
-      {frame.children.map((child) => (
-        <FrameRow key={child.anchor} frame={child} depth={depth + 1} onReveal={onReveal} />
-      ))}
+      <div className={heading}>页面</div>
+      <nav className="flex max-h-[38%] flex-none flex-col gap-px overflow-y-auto border-b border-border px-2 pb-2.5">
+        {pages.map((p) => (
+          <button
+            key={p.title}
+            type="button"
+            title={p.title}
+            aria-current={p.index === page ? "page" : undefined}
+            className={cn(row, "flex-none pl-2", p.index === page ? "bg-foreground/[0.08] font-medium" : "hover:bg-foreground/[0.05]")}
+            onClick={() => onPage(p.index)}
+          >
+            <span className="truncate">{p.title}</span>
+          </button>
+        ))}
+      </nav>
+      <div className={heading}>图层</div>
+      <Layers key={page} frames={layers} onReveal={(anchor) => onReveal(page, anchor)} />
     </>
   );
 }
 
-/** How many rows sit directly under this one, the same at every level, open or closed. */
+/** Opens as deep as the selected frame and brings its row into view. */
+function Layers({ frames, onReveal }: { frames: OutlineFrame[]; onReveal: (anchor: string) => void }) {
+  const selected = useSelected();
+  const [open, setOpen] = useState<Set<string>>(() => new Set(frames.filter((f) => f.kind !== "group" && f.children.length < 12).map((f) => f.anchor)));
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!selected) return;
+    const path = pathTo(frames, selected).map((f) => f.anchor);
+    setOpen((o) => (path.every((a) => o.has(a)) ? o : new Set([...o, ...path])));
+    const timer = requestAnimationFrame(() => list.current?.querySelector(`[data-row="${CSS.escape(selected)}"]`)?.scrollIntoView({ block: "nearest" }));
+    return () => cancelAnimationFrame(timer);
+  }, [selected, frames]);
+  const toggle = (anchor: string) =>
+    setOpen((o) => {
+      const next = new Set(o);
+      if (!next.delete(anchor)) next.add(anchor);
+      return next;
+    });
+  const rows = (some: OutlineFrame[], depth: number): React.ReactNode =>
+    some.map((frame) => (
+      <div key={frame.anchor}>
+        <Row frame={frame} depth={depth} open={open.has(frame.anchor)} onToggle={() => toggle(frame.anchor)} onReveal={onReveal} />
+        {open.has(frame.anchor) && rows(frame.children, depth + 1)}
+      </div>
+    ));
+  return (
+    <ScrollArea className="min-h-0 flex-1">
+      <div ref={list} className="px-2 pb-3" onPointerLeave={() => selection.hover(null)}>
+        {rows(frames, 0)}
+      </div>
+    </ScrollArea>
+  );
+}
+
+function Row({ frame, depth, open, onToggle, onReveal }: { frame: OutlineFrame; depth: number; open: boolean; onToggle: () => void; onReveal: (anchor: string) => void }) {
+  const Icon = ICONS[frame.kind];
+  const standing = useStanding(frame.anchor);
+  return (
+    <div
+      data-row={frame.anchor}
+      className={cn(row, "relative", standing === "selected" ? "bg-select/18 font-medium" : standing === "hovered" && "bg-foreground/[0.05]")}
+      style={{ paddingLeft: depth * 16 }}
+      onPointerEnter={(event) => event.pointerType === "mouse" && selection.hover(frame.anchor)}
+    >
+      {frame.children.length > 0 ? (
+        <button type="button" className="grid size-5 flex-none place-items-center text-muted-foreground hover:text-foreground max-md:size-9" aria-label={open ? "收起" : "展开"} aria-expanded={open} onClick={onToggle}>
+          <ChevronRight className={cn("size-3 transition-transform", open && "rotate-90")} />
+        </button>
+      ) : (
+        <span className="w-5 flex-none max-md:w-9" />
+      )}
+      <button type="button" className="flex h-full min-w-0 flex-1 items-center gap-1.5 text-left" title={frame.title} aria-current={standing === "selected" || undefined} onClick={() => onReveal(frame.anchor)}>
+        <Icon className={cn("size-3.5 flex-none", frame.kind === "group" ? "text-select" : "text-muted-foreground")} />
+        <span className="truncate">{frame.title}</span>
+        <Count of={frame.children} />
+      </button>
+    </div>
+  );
+}
+
+/** How many rows sit directly under this one. */
 function Count({ of }: { of: readonly unknown[] }) {
   if (!of.length) return null;
   return <span className="ml-auto flex-none pl-2 text-[11px] font-normal text-muted-foreground tabular-nums">{of.length}</span>;

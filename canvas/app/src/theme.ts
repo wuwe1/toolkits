@@ -10,7 +10,7 @@ function paint(theme: Theme) {
   const isDark = theme === "dark" || (theme === "auto" && dark.matches);
   document.documentElement.classList.toggle("dark", isDark);
   // Safari paints the status bar from theme-color, not from the page under it.
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", isDark ? "#0a0a0a" : "#f5f5f5");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", isDark ? "#1e1e1e" : "#ededed");
   for (const listener of painted) listener();
 }
 

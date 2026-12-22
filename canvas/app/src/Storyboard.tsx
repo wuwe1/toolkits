@@ -12,8 +12,9 @@ export function Storyboard({ anchor, given, frames }: { anchor: string; given: V
   return (
     <div className="flex items-center">
       {given.length > 0 && (
-        <Frame title="前提" className="self-start">
-          <ol data-board className="m-0 w-72 list-none space-y-0 divide-y divide-border rounded-2xl bg-card p-0 px-5 py-2 shadow-sm ring-1 ring-border">
+        <div className="w-72 flex-none self-start rounded-2xl bg-card px-5 pt-4 pb-2">
+          <h3 className="m-0 text-[13px] font-medium text-muted-foreground">前提</h3>
+          <ol className="m-0 list-none divide-y divide-border p-0">
             {given.map((step, i) => (
               <li key={i} className="flex items-baseline gap-2 py-3 text-sm">
                 <Badge variant="secondary" className="flex-none">
@@ -23,15 +24,13 @@ export function Storyboard({ anchor, given, frames }: { anchor: string; given: V
               </li>
             ))}
           </ol>
-        </Frame>
+        </div>
       )}
       {frames.map((frame, i) => (
         <div key={i} className="flex items-center">
           <Arrow n={i + 1} step={frame} />
-          <Frame title={frame.title} anchor={childAnchor(anchor, i)}>
-            <div data-board>
-              <Picture picture={frame.picture} />
-            </div>
+          <Frame anchor={childAnchor(anchor, i)}>
+            <Picture picture={frame.picture} />
           </Frame>
         </div>
       ))}
@@ -43,7 +42,7 @@ export function Storyboard({ anchor, given, frames }: { anchor: string; given: V
 function Arrow({ n, step }: { n: number; step: ViewStep }) {
   return (
     <div className="flex w-56 flex-none flex-col items-center gap-2 px-4">
-      <div data-board className="flex max-w-full flex-col items-center gap-1.5 text-center">
+      <div className="flex max-w-full flex-col items-center gap-1.5 text-center">
         <div className="flex items-center gap-1.5">
           <span className="grid size-5 place-items-center rounded-full bg-foreground text-[11px] font-medium text-background">{n}</span>
           <Badge variant="secondary">{step.actor}</Badge>
