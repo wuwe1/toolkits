@@ -10,7 +10,8 @@
 //   peek front <id>               bring a card to the front
 //   peek order <id>...            put these cards first, in this order
 //   peek fan [off]                spread the stack out until the pointer has come and gone
-//   peek camera [name|id]         the camera in its own circle: that one, else the built-in one
+//   peek camera [name|id]         the camera in its own circle: that one, else the built-in one;
+//                                 ⌘⇧2 then takes a photo, saved where screenshots go
 //   peek close [id]               close a card or the camera (id camera), or everything
 //
 //   --at POSITION  where the stack (or the camera) sits: top-left, top, top-right, bottom-left,

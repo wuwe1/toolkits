@@ -37,6 +37,8 @@ Piled up, drag the stack to move it; scroll, pinch or drag the grip at its inner
 bring its app forward, a video's to pause or play, a file's to open it, a pane's to go to it in
 herdr. Around the cards, clicks go through to what is
 underneath. The camera: drag to move, scroll or pinch to resize, double-click to hide its ring, Esc closes it.
+While it is open, ⌘⇧2 in any app takes a photo: the whole frame, not mirrored, saved where the system's screenshots go.
+The circle blinks white when it is saved, red when it is not.
 
 A pane card reads `herdr pane read` four times a second while it is in front or spread out, every
 two seconds as an edge behind, not at all when hidden; it closes when herdr no longer knows the

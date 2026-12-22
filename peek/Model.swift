@@ -207,6 +207,26 @@ func place(_ at: String, _ size: CGSize, screen: CGRect, visible area: CGRect) -
   return CGRect(x: x, y: y, width: size.width, height: size.height)
 }
 
+// MARK: Photos
+
+// Where the system's screenshots go: the folder set in its options, else the Desktop, which is also
+// where they go when the folder is gone
+func screenshotFolder(_ set: String?, home: URL, exists: (String) -> Bool) -> URL {
+  let desktop = home.appendingPathComponent("Desktop")
+  guard let set, !set.isEmpty else { return desktop }
+  let path = set == "~" || set.hasPrefix("~/") ? home.path + set.dropFirst() : set
+  return exists(path) ? URL(fileURLWithPath: path) : desktop
+}
+
+// To the millisecond: two quick shots do not share a name
+func shotName(_ date: Date, in zone: TimeZone) -> String {
+  let format = DateFormatter()
+  format.locale = Locale(identifier: "en_US_POSIX")
+  format.timeZone = zone
+  format.dateFormat = "yyyy-MM-dd HH.mm.ss.SSS"
+  return "Camera \(format.string(from: date)).jpg"
+}
+
 // MARK: How hard a card works
 
 // Piled up, only the front card is seen whole; up to three more show a strip; the rest are hidden.
@@ -509,6 +529,7 @@ struct CardInfo: Codable, Equatable, Sendable {
   var name: String?
   var width: Int?
   var height: Int?
+  var shortcut: String?  // takes a photo; absent when another app holds the keys
 }
 
 enum Request: Codable, Equatable, Sendable {

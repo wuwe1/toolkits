@@ -220,5 +220,18 @@ expect(
   "reverse with default colors")
 expect(ink(Style(fg: .index(2), dim: true), fallbackLook).alpha, 0.5, "dim")
 
+// Photos
+let home = URL(fileURLWithPath: "/Users/me")
+@MainActor func folder(_ set: String?, exists: Bool = true) -> String {
+  screenshotFolder(set, home: home) { _ in exists }.path
+}
+expect(folder(nil), "/Users/me/Desktop", "no folder set")
+expect(folder("~/Downloads"), "/Users/me/Downloads", "a folder under home")
+expect(folder("/Volumes/x"), "/Volumes/x", "a full path")
+expect(folder("/Volumes/x", exists: false), "/Users/me/Desktop", "a folder that is gone")
+expect(
+  shotName(Date(timeIntervalSince1970: 0.25), in: .gmt), "Camera 1970-01-01 00.00.00.250.jpg",
+  "a photo's name")
+
 print(failures == 0 ? "✓ all passed" : "\(failures) failed")
 exit(failures == 0 ? 0 : 1)

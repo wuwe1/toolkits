@@ -2,6 +2,7 @@
 // focus. Apart from the stack: a face for viewers should not end up behind a card.
 @preconcurrency import AVFoundation
 import AppKit
+import Carbon.HIToolbox
 
 func cameraDevices() -> [AVCaptureDevice] {
   AVCaptureDevice.DiscoverySession(
@@ -16,8 +17,10 @@ final class CameraPanel: NSPanel {
 @MainActor final class Bubble: NSView {
   let preview: AVCaptureVideoPreviewLayer
   let ring = CALayer()
+  let flash = CALayer()
   var close: () -> Void = {}
   var grow: (CGFloat) -> Void = { _ in }
+  var shoot: () -> Void = {}
 
   init(session: AVCaptureSession) {
     // The preview layer clips itself: its video escapes a parent's corner mask, which left a
@@ -32,6 +35,8 @@ final class CameraPanel: NSPanel {
     let root = CALayer()
     root.addSublayer(preview)
     root.addSublayer(ring)
+    flash.opacity = 0
+    root.addSublayer(flash)
     layer = root
     wantsLayer = true
   }
@@ -42,7 +47,7 @@ final class CameraPanel: NSPanel {
     super.layout()
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    for l in [preview, ring] {
+    for l in [preview, ring, flash] {
       l.frame = bounds
       l.cornerRadius = bounds.width / 2
     }
@@ -66,18 +71,34 @@ final class CameraPanel: NSPanel {
   }
   override func menu(for event: NSEvent) -> NSMenu? {
     let menu = NSMenu()
+    let photo = NSMenuItem(title: "Take Photo (⌘⇧2)", action: #selector(shootItem), keyEquivalent: "")
+    photo.target = self
+    menu.addItem(photo)
     let item = NSMenuItem(title: "Close", action: #selector(closeItem), keyEquivalent: "")
     item.target = self
     menu.addItem(item)
     return menu
   }
   @objc func closeItem() { close() }
+  @objc func shootItem() { shoot() }
+
+  func blink(_ color: NSColor) {
+    flash.backgroundColor = color.cgColor
+    let fade = CABasicAnimation(keyPath: "opacity")
+    fade.fromValue = 0.9
+    fade.toValue = 0
+    fade.duration = 0.35
+    flash.add(fade, forKey: "blink")
+  }
 }
 
 @MainActor final class CameraWindow {
   let session = AVCaptureSession()
+  let photos = AVCapturePhotoOutput()
+  private var savers: [Int64: PhotoSaver] = [:]
+  private var hotKey: HotKey?
   let panel: CameraPanel
-  let info: CardInfo
+  private(set) var info: CardInfo
 
   init(device id: String, placement: Placement, onClose: @escaping () -> Void) throws {
     guard let device = AVCaptureDevice(uniqueID: id) else { throw Failure("the camera is gone") }
@@ -87,10 +108,12 @@ final class CameraPanel: NSPanel {
     }
     info = CardInfo(id: "camera", kind: .camera, name: device.localizedName)
     session.beginConfiguration()
-    // enough for a circle a few hundred points across; .high would capture 1080p or more
-    session.sessionPreset = session.canSetSessionPreset(.hd1280x720) ? .hd1280x720 : .high
+    // the camera's full resolution, so small print held up to it can be read in a photo
+    session.sessionPreset = session.canSetSessionPreset(.photo) ? .photo : .high
     guard session.canAddInput(input) else { throw Failure("the camera is in use") }
     session.addInput(input)
+    guard session.canAddOutput(photos) else { throw Failure("the camera cannot take photos") }
+    session.addOutput(photos)
     session.commitConfiguration()
     let bubble = Bubble(session: session)
     if let connection = bubble.preview.connection, connection.isVideoMirroringSupported {  // as in a mirror
@@ -112,6 +135,7 @@ final class CameraPanel: NSPanel {
     panel.hidesOnDeactivate = false
     panel.contentView = bubble
     bubble.close = onClose
+    bubble.shoot = { [weak self] in self?.shoot() }
     bubble.grow = { [weak panel] delta in
       // larger or smaller about the centre
       guard let panel else { return }
@@ -133,9 +157,29 @@ final class CameraPanel: NSPanel {
     }.value
     guard running else { throw Failure("the camera did not start; another app may be using it") }
     panel.orderFrontRegardless()
+    hotKey = HotKey(keyCode: kVK_ANSI_2, modifiers: cmdKey | shiftKey) { [weak self] in self?.shoot() }
+    info.shortcut = hotKey == nil ? nil : "cmd+shift+2"
+  }
+
+  // White when saved, red when not. The photo is not mirrored, unlike the circle: print reads right.
+  func shoot() {
+    guard session.isRunning else { return }
+    let settings = AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.jpeg])
+    let id = settings.uniqueID
+    let saver = PhotoSaver { [weak self] saved in
+      Task { @MainActor in
+        self?.savers[id] = nil
+        (self?.panel.contentView as? Bubble)?.blink(saved ? .white : .systemRed)
+        if !saved { NSSound.beep() }
+      }
+    }
+    savers[id] = saver  // the output does not keep its delegate
+    photos.capturePhoto(with: settings, delegate: saver)
   }
 
   func close() {
+    hotKey?.remove()
+    hotKey = nil
     let box = session
     panel.orderOut(nil)
     DispatchQueue.global().async { [box] in box.stopRunning() }
