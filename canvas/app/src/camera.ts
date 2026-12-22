@@ -122,7 +122,7 @@ export class Camera {
   }
 
   readonly pointerDown = (event: PointerEvent) => {
-    // A mouse selects text and opens things on a board; it pans from the empty canvas.
+    // A mouse opens things on a board; it pans from the empty canvas.
     if (event.pointerType === "mouse" && (event.target as Element).closest("[data-board]")) return;
     this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     this.viewport.setPointerCapture(event.pointerId);

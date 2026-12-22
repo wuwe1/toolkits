@@ -211,7 +211,7 @@ export function Board({ board, problems, updating }: { board: ViewBoard; problem
         <Frame title={board.title} note={note} anchor={board.id} badges={badges}>
           <div
             data-board
-            className={cn("content cursor-auto rounded-2xl bg-card p-7 shadow-sm ring-1 ring-border select-text", WIDTH[content.block])}
+            className={cn("content cursor-auto rounded-2xl bg-card p-7 shadow-sm ring-1 ring-border", WIDTH[content.block])}
             dangerouslySetInnerHTML={{ __html: content.html }}
           />
         </Frame>

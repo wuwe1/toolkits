@@ -393,7 +393,7 @@ function Canvas({
   }, [revealing, onRevealed, camera]);
 
   return (
-    <div ref={viewport} className={cn("absolute inset-0 cursor-grab touch-none active:cursor-grabbing", inset && "md:left-[272px]")}>
+    <div ref={viewport} className={cn("absolute inset-0 cursor-grab touch-none select-none active:cursor-grabbing", inset && "md:left-[272px]")}>
       <div ref={world} className="absolute top-0 left-0 flex w-max origin-top-left flex-col gap-24 p-16">
         {page.rows.map((row, r) => (
           <div key={r} className="flex items-start gap-20">
