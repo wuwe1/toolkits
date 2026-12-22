@@ -1,4 +1,4 @@
-import type { Block, Declaration, DiagramNode, Fragment, Inline, Output } from "./ir.ts";
+import { type Block, type Declaration, type DiagramNode, type Fragment, type Inline, MAX_AREAS, type Output } from "./ir.ts";
 import type { Problem } from "./view.ts";
 
 /** The project's file that says which fragments go where. It holds no content of its own. */
@@ -16,11 +16,14 @@ export type Board = { id: string; adapter: string; fragment: Fragment };
 /** A cell the canvas has no fragment for, kept in its place so the reader sees the hole. */
 export type Hole = { id: string; adapter: string; hole: Problem };
 
-export const isBoard = (cell: Board | Hole): cell is Board => "fragment" in cell;
+/** A cell whose adapter has given nothing yet and is about to run. */
+export type Waiting = { id: string; adapter: string; waiting: true };
+
+export const isBoard = (cell: Board | Hole | Waiting): cell is Board => "fragment" in cell;
 
 export type Canvas = {
   title: string;
-  pages: { title: string; rows: (Board | Hole)[][] }[];
+  pages: { title: string; rows: (Board | Hole | Waiting)[][] }[];
   /** Ids a reference can jump to on the canvas: every placed fragment and every declaration nested in one. */
   anchors: Set<string>;
   /** Every declaration any adapter produced, placed or not: what the detail panel can open. */
@@ -163,10 +166,12 @@ const withDetail = (problem: Problem, detail: string | undefined): Problem => (d
 /**
  * Places each adapter's fragments where the manifest says. Every problem is collected, so one
  * build reports everything that drifted: a cell naming a fragment no adapter produced (left as
- * a hole in its place), or a reference to a fragment that does not exist.
+ * a hole in its place), or a reference to a fragment that does not exist. What only an adapter in
+ * `updating` could tell is no problem yet.
  */
-export function assemble(manifest: Manifest, outputs: Map<string, Output>): { canvas: Canvas; problems: Problem[] } {
+export function assemble(manifest: Manifest, outputs: Map<string, Output>, updating: ReadonlySet<string> = new Set()): { canvas: Canvas; problems: Problem[] } {
   const problems: Problem[] = [];
+  const awaited = (adapter: string) => updating.has(adapter) && !outputs.has(adapter);
   const fragments = new Map<string, { adapter: string; fragment: Fragment }>();
   for (const [adapter, output] of outputs) {
     for (const fragment of output.fragments) {
@@ -198,7 +203,7 @@ export function assemble(manifest: Manifest, outputs: Map<string, Output>): { ca
   const pages = manifest.pages.map((page, p) => ({
     title: page.title,
     rows: page.rows.map((row, r) =>
-      row.map((cell): Board | Hole => {
+      row.map((cell): Board | Hole | Waiting => {
         const id = cell;
         const at = { page: page.title, row: r + 1, cell: id };
         const adapter = id.split(":")[0];
@@ -211,6 +216,7 @@ export function assemble(manifest: Manifest, outputs: Map<string, Output>): { ca
         }
         const found = fragments.get(id);
         const name = id.slice(adapter.length + 1);
+        if (!found && awaited(adapter)) return { id, adapter, waiting: true };
         // An adapter that has never succeeded has its own problem; this one only points to it.
         if (!found && !outputs.has(adapter)) return hole({ summary: `适配器 \`${adapter}\` 还没有成功运行过，缺片段 \`${name}\`；先修好适配器`, at });
         if (!found) return hole(withDetail({ summary: `适配器 \`${adapter}\` 没有产出片段 \`${name}\`；改格子或片段的名字`, at }, suggest(id, fragments.keys())));
@@ -228,8 +234,18 @@ export function assemble(manifest: Manifest, outputs: Map<string, Output>): { ca
     for (const nested of nestedIds(fragments.get(id)!.fragment.block)) anchors.add(nested);
   }
   for (const [id, { fragment }] of fragments) {
+    if (fragment.block.kind === "flow") {
+      const plain = (fragment.block.areas ?? []).slice(MAX_AREAS);
+      if (plain.length) {
+        problems.push({
+          summary: `${plain.map((a) => `「${a.title}」`).join("")}没有颜色；把区域合并到 ${MAX_AREAS} 个以内`,
+          detail: `颜色多于 ${MAX_AREAS} 种，箭头就有人分不清（色盲的人先分不清）`,
+          at: { fragment: id },
+        });
+      }
+    }
     for (const ref of refs(fragment.block)) {
-      if (!allIds.has(ref)) problems.push({ summary: `引用的 \`${ref}\` 没有适配器产出；改引用或补上片段`, at: { fragment: id } });
+      if (!allIds.has(ref) && !awaited(ref.split(":")[0])) problems.push({ summary: `引用的 \`${ref}\` 没有适配器产出；改引用或补上片段`, at: { fragment: id } });
     }
     for (const doc of docs(fragment.block)) {
       for (const link of docLinks(doc)) {

@@ -1,4 +1,4 @@
-import type { Declaration, Image, Inline, Member, Sequence, Source } from "./ir.ts";
+import { type Declaration, type Image, type Inline, MAX_AREAS, type Member, type Sequence, type Source } from "./ir.ts";
 import { type Board, type Canvas, isBoard, resolveDocLink } from "./layout.ts";
 import { arrowhead, type FlowLayout, frameOf, roundedPath } from "./flow.ts";
 import type { Picture, Problem, View, ViewBoard, ViewContent } from "./view.ts";
@@ -142,7 +142,7 @@ function content(b: Board, context: Context, resources: Resources): ViewContent 
         groups: laid.groups.map((g) => ({ ...g, title: titles.get(g.id)! })),
         edges: laid.edges.map(({ points, ...edge }) => ({ ...edge, path: roundedPath(points, 12, HEAD), head: arrowhead(points, HEAD) })),
         tabs: (block.tabs ?? []).map((t) => ({ ...t, to: frame(t.to) })),
-        areas: block.areas ?? [],
+        areas: (block.areas ?? []).slice(0, MAX_AREAS),
       };
     }
   }
@@ -187,12 +187,13 @@ function sequence(content: Sequence): string {
 const firstSentence = (text: string) => text.split(/(?<=[.。])\s+|(?<=。)/)[0];
 
 /** The canvas as the viewer gets it. */
-export function view(canvas: Canvas, options: { stamp: string; live: boolean; problems: Problem[] } & Resources): View {
+export function view(canvas: Canvas, options: { stamp: string; live: boolean; updating: string[]; problems: Problem[] } & Resources): View {
   const context = (b: Board) => ({ canvas, adapter: b.adapter, scope: b.id });
   return {
     title: canvas.title,
     stamp: options.stamp,
     live: options.live,
+    updating: options.updating,
     problems: options.problems,
     pages: canvas.pages.map((page) => ({
       title: page.title,
@@ -200,7 +201,7 @@ export function view(canvas: Canvas, options: { stamp: string; live: boolean; pr
         row.map((b): ViewBoard =>
           isBoard(b)
             ? { id: b.id, title: b.fragment.title, source: where(b.fragment.source), adapter: b.adapter, content: content(b, context(b), options) }
-            : { id: b.id, title: b.id, source: "", adapter: b.adapter, content: { kind: "missing", problem: b.hole } },
+            : { id: b.id, title: b.id, source: "", adapter: b.adapter, content: "waiting" in b ? { kind: "waiting" } : { kind: "missing", problem: b.hole } },
         ),
       ),
     })),

@@ -132,3 +132,23 @@ test("a diagram's box takes its kind from the declaration its ref names; a box w
   assert.ok(isBoard(board) && board.fragment.block.kind === "diagram");
   assert.deepEqual(board.fragment.block.nodes.map((n) => n.kind), [undefined, "enum"]);
 });
+
+test("a cell whose adapter has yet to run waits; what only that adapter could tell is no problem yet", () => {
+  const m = manifest([["swift:Event", "app:tools"]]);
+  const { canvas, problems } = assemble(m, new Map([["app", tools]]), new Set(["swift"]));
+  assert.deepEqual(canvas.pages[0].rows[0][0], { id: "swift:Event", adapter: "swift", waiting: true });
+  assert.deepEqual(problems, [], "tools refers to swift:Event, which is on its way");
+
+  const again = assemble(m, new Map([["swift", swift], ["app", tools]]), new Set(["swift"]));
+  assert.ok(isBoard(again.canvas.pages[0].rows[0][0]), "one that ran before shows what it gave");
+});
+
+test("an area past the third has no color, and says so, and the flow is still there", () => {
+  const image = { kind: "image", src: "a.png", width: 402, height: 874 } as const;
+  const areas = ["对话", "终端", "Artifacts", "设置"].map((title, i) => ({ id: `${i}`, title }));
+  const nodes = areas.map(({ id, title }) => ({ id, title, image, area: id }));
+  const map: Output = { ir: 1, fragments: [{ id: "tools", title: "导航", block: { kind: "flow", nodes, edges: [], areas } }] };
+  const { canvas, problems } = assemble(manifest([["app:tools"]]), new Map([["swift", swift], ["app", map]]));
+  assert.ok(isBoard(canvas.pages[0].rows[0][0]));
+  assert.deepEqual(problems.map((p) => [p.summary, p.at]), [["「设置」没有颜色；把区域合并到 3 个以内", { fragment: "app:tools" }]]);
+});

@@ -21,7 +21,9 @@ const wide = matchMedia("(min-width: 768px)");
 
 export function App({ initial }: { initial: View }) {
   const [view, setView] = useState(initial);
-  const [page, setPage] = useState(() => Math.min(Number(location.hash.slice(1)) || 0, initial.pages.length - 1));
+  const [chosen, setPage] = useState(() => Number(location.hash.slice(1)) || 0);
+  // The last page, what nothing placed, comes and goes as adapters run.
+  const page = Math.min(chosen, view.pages.length - 1);
   const [theme, setTheme] = useTheme();
   const [detail, setDetail] = useState<{ open: string | null; trail: string[] }>({ open: null, trail: [] });
   const [revealing, setRevealing] = useState<string | null>(null);
@@ -166,6 +168,7 @@ export function App({ initial }: { initial: View }) {
           index={page}
           page={view.pages[page]}
           problems={view.problems}
+          updating={view.updating}
           camera={camera}
           inset={panel}
           focus={detail.open}
@@ -297,6 +300,7 @@ function Canvas({
   index,
   page,
   problems,
+  updating,
   camera,
   inset,
   focus,
@@ -308,6 +312,7 @@ function Canvas({
   index: number;
   page: ViewPage;
   problems: Problem[];
+  updating: string[];
   camera: React.RefObject<Camera | null>;
   /** Whether the layers panel takes the left of a wide screen. */
   inset: boolean;
@@ -393,7 +398,7 @@ function Canvas({
         {page.rows.map((row, r) => (
           <div key={r} className="flex items-start gap-20">
             {row.map((board) => (
-              <Board key={board.id} board={board} problems={problemsOf(problems, board)} />
+              <Board key={board.id} board={board} problems={problemsOf(problems, board)} updating={updating.includes(board.adapter)} />
             ))}
           </div>
         ))}

@@ -205,7 +205,7 @@ test("the view hands the viewer each arrow's area and kind, and the areas in col
     edges: [{ from: "chat", to: "terminal", label: "整理周报" }, { from: "terminal", to: "chat", label: "返回", kind: "back" }],
   };
   const { canvas } = assemble({ title: "T", adapters: { app: { run: "true" } }, pages: [{ title: "P", rows: [["app:map"]] }] }, new Map([["app", { ir: 1, fragments: [{ id: "map", title: "Map", block: map }] }]]));
-  const shown = view(canvas, { stamp: "", live: false, problems: [], picture: (src) => src, diagrams: new Map(), flows: new Map([["app:map", await layoutFlow(map)]]) });
+  const shown = view(canvas, { stamp: "", live: false, updating: [], problems: [], picture: (src) => src, diagrams: new Map(), flows: new Map([["app:map", await layoutFlow(map)]]) });
   const content = shown.pages[0].rows[0][0].content;
   assert.ok(content.kind === "flow");
   assert.deepEqual(content.areas, map.areas);

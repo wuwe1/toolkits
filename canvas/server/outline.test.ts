@@ -39,6 +39,7 @@ const view: View = {
   title: "样例",
   stamp: "",
   live: false,
+  updating: [],
   problems: [],
   pages: [
     { title: "组件", rows: [[boards[0]], [boards[1], boards[2]]] },

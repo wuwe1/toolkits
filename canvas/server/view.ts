@@ -5,10 +5,12 @@
  */
 export type View = {
   title: string;
-  /** The commit and the time the content was built. */
+  /** The commit and the time the content was built; empty while nothing has been. */
   stamp: string;
   /** True when served: the viewer listens for changes and asks for pictures by URL. */
   live: boolean;
+  /** Adapters running or about to: what the canvas shows of them is from before. */
+  updating: string[];
   /** What does not match the code: an adapter that failed, a cell naming nothing, a reference to nothing. */
   problems: Problem[];
   pages: ViewPage[];
@@ -39,6 +41,8 @@ export type ViewContent =
   | { kind: "image"; picture: Picture }
   | { kind: "storyboard"; given: ViewStep[]; frames: (ViewStep & { title: string; picture: Picture })[] }
   | ViewFlow
+  /** A cell whose adapter has given nothing yet and is about to run. */
+  | { kind: "waiting" }
   /** A cell whose fragment the canvas does not have: a hole where it would be. */
   | { kind: "missing"; problem: Problem };
 
@@ -61,7 +65,7 @@ export type ViewFlow = {
   edges: { from: string; to: string; path: string; head: string; label?: FlowLabel; area?: string; kind?: "back" }[];
   /** The tab bar every screen shares, in tab order, each tab to a frame; empty when the flow has none. */
   tabs: { label: string; to: string }[];
-  /** The areas arrows are colored by, in color order; empty when the flow has none. */
+  /** The areas arrows are colored by, in color order; an edge into any other has no color. Empty when the flow has none. */
   areas: { id: string; title: string }[];
 };
 

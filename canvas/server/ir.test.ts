@@ -139,7 +139,7 @@ test("a flow's tab bar is said once, each tab showing one of its screens", () =>
   assert.throws(() => parse(flow([{ to: "chat" }])), /tabs\[0\]\.label: expected a string/);
 });
 
-test("a flow's areas color the arrows into them: at most three, named by screens in no group and by groups", () => {
+test("a flow's areas color the arrows into them, named by screens in no group and by groups", () => {
   const image = { kind: "image", src: "a.png", width: 402, height: 874 };
   const flow = (block: object) => output([{ id: "map", title: "Map", block: { kind: "flow", nodes: [], edges: [], ...block } }]);
   const areas = [{ id: "talk", title: "对话" }, { id: "work", title: "终端" }];
@@ -157,10 +157,6 @@ test("a flow's areas color the arrows into them: at most three, named by screens
   fails({ areas, nodes: [{ ...nodes[0], area: "settings" }] }, /nodes\[0\]\.area: "settings" is not one of this flow's areas; add it to "areas" or leave "area" out/);
   fails({ areas, groups: [{ ...groups[0], area: "files" }], nodes: [nodes[1]] }, /groups\[0\]\.area: "files" is not one of this flow's areas/);
   fails({ nodes: [nodes[0]] }, /nodes\[0\]\.area: "talk" is not one of this flow's areas/);
-  fails(
-    { areas: [...areas, { id: "files", title: "Artifacts" }, { id: "settings", title: "设置" }] },
-    /areas: has 4 areas; only 3 hues stay distinguishable for every pair of arrows, so fold the rest into fewer areas/,
-  );
   fails({ areas: [areas[0], areas[0]] }, /areas\[1\]\.id: "talk" names two areas/);
   fails(
     { areas, groups, nodes: [{ ...nodes[1], area: "work" }] },

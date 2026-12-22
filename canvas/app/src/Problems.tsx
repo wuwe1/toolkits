@@ -1,4 +1,4 @@
-import { ChevronRight, TriangleAlert } from "lucide-react";
+import { ChevronRight, LoaderCircle, TriangleAlert } from "lucide-react";
 import { type ReactNode, useRef, useState, useSyncExternalStore } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -10,8 +10,11 @@ const warning = "text-amber-600 dark:text-amber-400";
 /** What a board shows about itself: problems from its own content, and whether its adapter failed since. */
 export type BoardProblems = { own: Problem[]; stale?: Problem };
 
+/** A cell with nothing in it: its fragment is missing, or yet to come. */
+const empty = (board: ViewBoard) => board.content.kind === "missing" || board.content.kind === "waiting";
+
 export function problemsOf(problems: Problem[], board: ViewBoard): BoardProblems {
-  if (board.content.kind === "missing") return { own: [] };
+  if (empty(board)) return { own: [] };
   return {
     own: problems.filter((p) => p.at && "fragment" in p.at && p.at.fragment === board.id),
     stale: problems.find((p) => p.at && "adapter" in p.at && p.at.adapter === board.adapter),
@@ -34,9 +37,9 @@ export function placeOf(view: View, problem: Problem): Place {
     if (page >= 0) return { page, anchor: at.fragment };
     return view.details[at.fragment] ? { detail: at.fragment } : null;
   }
-  const page = pageOf((b) => b.adapter === at.adapter && b.content.kind !== "missing");
+  const page = pageOf((b) => b.adapter === at.adapter && !empty(b));
   if (page < 0) return null;
-  return { page, anchor: view.pages[page].rows.flat().find((b) => b.adapter === at.adapter && b.content.kind !== "missing")!.id };
+  return { page, anchor: view.pages[page].rows.flat().find((b) => b.adapter === at.adapter && !empty(b))!.id };
 }
 
 /** A fragment by the title its frame or declaration shows. */
@@ -275,11 +278,27 @@ export function ProblemBody({ problem, children }: { problem: Problem; children?
   );
 }
 
+const hole = "w-[360px] cursor-auto rounded-2xl border-2 border-dashed border-foreground/15 bg-foreground/[0.02] p-5 text-muted-foreground";
+
 /** Where a cell's fragment would be: a dashed frame saying why it is not there. */
 export function Hole({ problem }: { problem: Problem }) {
   return (
-    <div data-board className="w-[360px] cursor-auto rounded-2xl border-2 border-dashed border-foreground/15 bg-foreground/[0.02] p-5 text-muted-foreground">
+    <div data-board className={hole}>
       <ProblemBody problem={problem} />
     </div>
   );
+}
+
+/** Where a cell's fragment will be, once its adapter has run. */
+export function Waiting() {
+  return (
+    <div data-board className={cn(hole, "grid h-40 place-items-center")}>
+      <Updating className="size-6" />
+    </div>
+  );
+}
+
+/** What it is beside is from before: an adapter is running, or about to. */
+export function Updating({ className }: { className?: string }) {
+  return <LoaderCircle role="img" aria-label="正在更新" className={cn("size-[1em] flex-none animate-spin text-muted-foreground motion-reduce:animate-none", className)} />;
 }

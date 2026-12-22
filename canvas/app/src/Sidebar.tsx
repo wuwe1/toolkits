@@ -32,7 +32,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { type Kind, match, type OutlineFrame, outline } from "@/outline";
-import { ProblemsButton } from "@/Problems";
+import { ProblemsButton, Updating } from "@/Problems";
 import type { Theme } from "@/theme";
 import { shortcut } from "@/ZoomControl";
 import type { Problem, View } from "../../server/view.ts";
@@ -49,6 +49,7 @@ const ICONS: Record<Kind, LucideIcon> = {
   flow: Workflow,
   screen: Smartphone,
   missing: SquareDashed,
+  waiting: SquareDashed,
 };
 
 export type SidebarProps = {
@@ -78,7 +79,10 @@ export function Sidebar(props: SidebarProps) {
       <header className="flex items-start gap-1 py-2.5 pr-2 pl-4">
         <div className="min-w-0 flex-1 pt-1">
           <div className="truncate text-[13px] leading-tight font-semibold">{view.title}</div>
-          <div className="mt-0.5 truncate text-[11px] text-muted-foreground tabular-nums">{view.stamp}</div>
+          <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground tabular-nums">
+            <span className="truncate">{view.stamp}</span>
+            {view.updating.length > 0 && <Updating />}
+          </div>
         </div>
         <Tooltip>
           <TooltipTrigger asChild>

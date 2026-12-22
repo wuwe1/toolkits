@@ -3,7 +3,7 @@ import { type ReactNode, useState } from "react";
 import { Flow } from "@/Flow";
 import { cn } from "@/lib/utils";
 import { grow } from "@/grow";
-import { type BoardProblems, Hole, ProblemChip } from "@/Problems";
+import { type BoardProblems, Hole, ProblemChip, Updating, Waiting } from "@/Problems";
 import { Storyboard } from "@/Storyboard";
 import { useDark } from "@/theme";
 import { useFull } from "@/zoom";
@@ -162,21 +162,28 @@ const WIDTH: Record<string, string> = {
 };
 
 /** The chips beside a frame's name: its adapter failed since (「未更新」), and its own problems. */
-function Badges({ problems }: { problems: BoardProblems }) {
-  if (!problems.stale && !problems.own.length) return null;
+function Badges({ problems, updating }: { problems: BoardProblems; updating: boolean }) {
+  if (!updating && !problems.stale && !problems.own.length) return null;
   return (
     <>
+      {updating && <Updating className="self-center" />}
       {problems.stale && <ProblemChip problems={[problems.stale]} label="未更新" />}
       {problems.own.length > 0 && <ProblemChip problems={problems.own} />}
     </>
   );
 }
 
-export function Board({ board, problems }: { board: ViewBoard; problems: BoardProblems }) {
+export function Board({ board, problems, updating }: { board: ViewBoard; problems: BoardProblems; updating: boolean }) {
   const { content } = board;
   const note = [board.adapter, board.source].filter(Boolean).join(" · ");
-  const badges = <Badges problems={problems} />;
+  const badges = <Badges problems={problems} updating={updating} />;
   switch (content.kind) {
+    case "waiting":
+      return (
+        <Frame title={board.title} anchor={board.id}>
+          <Waiting />
+        </Frame>
+      );
     case "missing":
       return (
         <Frame title={board.title} anchor={board.id} className="opacity-90">

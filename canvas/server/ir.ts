@@ -85,7 +85,7 @@ export type Flow = { kind: "flow"; nodes: FlowNode[]; edges: FlowEdge[]; tabs?: 
 
 /**
  * A part of the app, such as the terminal or settings. An arrow takes the color of the area it
- * leads into. In color order, at most `MAX_AREAS`.
+ * leads into. In color order: past `MAX_AREAS` an area has none, and is reported as a problem.
  */
 export type FlowArea = { id: string; title: string };
 
@@ -330,12 +330,8 @@ function block(value: Json, path: string): Block {
     }
     case "flow": {
       const areas = optional(o.areas, (v) => {
-        const list = array(v, `${path}.areas`);
-        if (list.length > MAX_AREAS) {
-          fail(`${path}.areas`, `has ${list.length} areas; only ${MAX_AREAS} hues stay distinguishable for every pair of arrows, so fold the rest into fewer areas`);
-        }
         const seen = new Set<string>();
-        return list.map((a, i): FlowArea => {
+        return array(v, `${path}.areas`).map((a, i): FlowArea => {
           const p = `${path}.areas[${i}]`;
           const area = object(a, p);
           const id = string(area.id, `${p}.id`);
