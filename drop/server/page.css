@@ -1,0 +1,22 @@
+:root { color-scheme: light dark; font: 16px/1.5 system-ui; accent-color: #0564ce; }
+body { max-width: 52rem; margin: 0 auto; padding: 1rem; }
+form { border: 2px dashed color-mix(in srgb, currentColor 25%, transparent); border-radius: 14px; padding: .8rem; }
+body.over form { border-color: #0564ce; background: color-mix(in srgb, #0564ce 10%, transparent); }
+textarea { box-sizing: border-box; width: 100%; border: 0; background: none; color: inherit; font: inherit; resize: vertical; outline: none; }
+form div { display: flex; justify-content: space-between; gap: .8rem; }
+button, .button { min-height: 44px; box-sizing: border-box; padding: 0 1.1rem; border: 0; border-radius: 10px; font: inherit; line-height: 44px;
+  background: color-mix(in srgb, currentColor 10%, transparent); color: inherit; cursor: pointer; }
+button:enabled { background: #0564ce; color: white; }
+button:disabled { opacity: .5; cursor: default; }
+.button:focus-within { outline: 2px solid #0564ce; }
+.button input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+ul { list-style: none; margin: 0; padding: 0; }
+#sent li { margin-top: .6rem; overflow-wrap: anywhere; }
+#sent progress { width: 100%; }
+#sent .failed { color: #d7332a; }
+nav { margin: 1.2rem 0 .4rem; overflow-wrap: anywhere; }
+a { color: inherit; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); text-underline-offset: 3px; }
+#files li { display: flex; gap: 1rem; align-items: baseline; padding: .5rem 0; border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
+#files a { flex: 1; min-width: 0; overflow-wrap: anywhere; text-decoration: none; }
+small { opacity: .6; white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 36rem) { #files li small:last-child { display: none; } }

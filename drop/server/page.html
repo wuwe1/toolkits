@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{if .Path}}{{.Path}}{{else}}Drop{{end}}</title>
+<link rel="stylesheet" href="/-/page.css">
+<script type="module" src="/-/page.js"></script>
+<form id="drop">
+  <textarea rows="2" aria-label="文字" placeholder="写点什么，或把文件拖到、粘贴到这一页"></textarea>
+  <div>
+    <label class="button">选文件<input type="file" multiple></label>
+    <button disabled>放进 inbox</button>
+  </div>
+  <ul id="sent" aria-live="polite"></ul>
+</form>
+<nav><a href="/">全部</a>{{range .Crumbs}} / <a href="{{.Href}}">{{.Name}}</a>{{end}}</nav>
+<ul id="files">
+{{- range .Entries}}
+  <li><a href="{{.Href}}">{{.Name}}{{if .Dir}}/{{end}}</a>{{if not .Dir}}<small>{{size .Bytes}}</small>{{end}}<small>{{.Modified.Format "2006-01-02 15:04"}}</small></li>
+{{- else}}
+  <li>空的</li>
+{{- end}}
+</ul>
+</html>

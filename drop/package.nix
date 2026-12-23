@@ -1,13 +1,16 @@
-{ lib, runCommand, makeWrapper, uv, ffmpeg-headless }:
-runCommand "drop" {
-  nativeBuildInputs = [ makeWrapper ];
+{ buildGoModule, esbuild, typescript }:
+buildGoModule {
+  pname = "drop";
+  version = "1.0.0";
+  src = ./server;
+  vendorHash = null;
+  nativeBuildInputs = [ esbuild typescript ];
+  preBuild = ''
+    tsc -p .
+    esbuild page.ts --bundle --minify --format=esm --outfile=page.js
+  '';
+  # The tests ask a server they start on loopback
+  __darwinAllowLocalNetworking = true;
+  ldflags = [ "-s" "-w" ];
   meta.mainProgram = "drop";
-  meta.platforms = [ "aarch64-darwin" ];
-} ''
-  mkdir -p $out/share/drop
-  cp ${./server/drop.py} $out/share/drop/drop.py
-  cp ${./server/index.html} $out/share/drop/index.html
-  makeWrapper ${uv}/bin/uv $out/bin/drop \
-    --prefix PATH : ${lib.makeBinPath [ ffmpeg-headless ]} \
-    --add-flags "run --no-project --script $out/share/drop/drop.py"
-''
+}

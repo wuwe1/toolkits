@@ -30,7 +30,7 @@
       );
       devShells = each (pkgs: lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
         drop = pkgs.mkShell {
-          packages = [ pkgs.xcodegen pkgs.uv pkgs.ffmpeg-headless ];
+          packages = [ pkgs.xcodegen ];
         };
       });
       checks = each (
