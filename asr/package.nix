@@ -15,6 +15,7 @@
   pkgs,
   python313,
   darwin,
+  ffmpeg-headless,
   writeShellApplication,
   symlinkJoin,
   pyproject-nix,
@@ -48,11 +49,13 @@ symlinkJoin {
   paths = [
     (writeShellApplication {
       name = "asr";
+      runtimeInputs = [ ffmpeg-headless ]; # mlx-audio reads m4a and opus through it
       # --language left empty detects it (the CLI's own default is English)
       text = ''exec ${env}/bin/mlx_audio.stt.generate --model ${model} --language "" "$@"'';
     })
     (writeShellApplication {
       name = "asr-server";
+      runtimeInputs = [ ffmpeg-headless ];
       text = ''exec ${env}/bin/mlx_audio.server --realtime-model ${model} "$@"'';
     })
   ];
