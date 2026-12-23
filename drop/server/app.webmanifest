@@ -1,0 +1,9 @@
+{
+  "name": "Drop",
+  "short_name": "Drop",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#dedbd3",
+  "theme_color": "#dedbd3",
+  "icons": [{ "src": "/-/icon.png", "sizes": "180x180", "type": "image/png" }, { "src": "/-/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

@@ -2,11 +2,10 @@ package main
 
 import (
 	"cmp"
+	"crypto/rand"
 	"embed"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"html/template"
 	"io"
 	"io/fs"
 	"log"
@@ -16,7 +15,6 @@ import (
 	"net/url"
 	"os"
 	"path"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -25,25 +23,24 @@ import (
 	"unicode/utf8"
 )
 
-const inbox = "inbox"
+const (
+	inbox   = "inbox"
+	partial = ".drop-part"
+)
 
-//go:embed page.js page.css
+//go:embed page.js page.css icon.svg icon.png app.webmanifest
 var assets embed.FS
 
 //go:embed page.html
-var pageHTML string
+var page []byte
 
-var page = template.Must(template.New("page").Funcs(template.FuncMap{"size": size}).Parse(pageHTML))
-
+// entry is what page/browse.ts reads of a file
 type entry struct {
-	Name     string
-	Href     string
-	Dir      bool
-	Bytes    int64
-	Modified time.Time
+	Name     string    `json:"name"`
+	Dir      bool      `json:"dir"`
+	Bytes    int64     `json:"bytes"`
+	Modified time.Time `json:"modified"`
 }
-
-type crumb struct{ Name, Href string }
 
 type received struct {
 	Name  string `json:"name"`
@@ -63,12 +60,22 @@ func newHandler(dir string, now func() time.Time) (http.Handler, error) {
 	if err := root.Mkdir(inbox, 0o770); err != nil && !errors.Is(err, fs.ErrExist) {
 		return nil, err
 	}
+	// What came half when the server last stopped: whoever sent it sends it again, whole
+	halves, err := fs.Glob(root.FS(), inbox+"/.*"+partial)
+	if err != nil {
+		return nil, err
+	}
+	for _, half := range halves {
+		if err := root.Remove(half); err != nil {
+			return nil, err
+		}
+	}
 	s := &server{root, now}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{path...}", s.read)
 	mux.Handle("GET /-/", http.StripPrefix("/-/", http.FileServerFS(assets)))
 	// PUT, which a page of another site cannot send without asking first
-	mux.HandleFunc("PUT /"+inbox+"/{name}", s.drop)
+	mux.HandleFunc("PUT /"+inbox+"/{path...}", s.drop)
 	mux.HandleFunc("PUT /recordings/{id}", s.recording)
 	return mux, nil
 }
@@ -93,6 +100,10 @@ func fromOtherMachines(next http.Handler, own func() ([]net.Addr, error)) http.H
 func (s *server) read(w http.ResponseWriter, r *http.Request) {
 	name := path.Clean("/" + r.PathValue("path"))[1:]
 	file, err := s.root.Open(cmp.Or(name, "."))
+	if errors.Is(err, fs.ErrNotExist) && browser(r) {
+		show(w, http.StatusNotFound) // the page says so, with the way back
+		return
+	}
 	if err != nil {
 		fail(w, err)
 		return
@@ -109,7 +120,7 @@ func (s *server) read(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, (&url.URL{Path: "/" + name + "/"}).String(), http.StatusMovedPermanently)
 			return
 		}
-		s.list(w, name, file)
+		s.list(w, r, file)
 		return
 	}
 	if !info.Mode().IsRegular() {
@@ -130,14 +141,28 @@ func (s *server) read(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, name, info.ModTime(), file)
 }
 
-func contentType(name string, file io.ReadSeeker) (string, error) {
-	switch ext := strings.ToLower(path.Ext(name)); ext {
-	case ".md", ".jsonl", ".toml", ".yaml", ".yml", ".log", ".csv":
-		return "text/plain; charset=utf-8", nil // to read, where a browser would download it
-	default:
-		if kind := mime.TypeByExtension(ext); kind != "" {
-			return kind, nil
+// What Go does not know without the system's list, or a browser would download and not show
+var kinds = map[string]string{
+	".csv": "text/plain; charset=utf-8", ".jsonl": "text/plain; charset=utf-8", ".log": "text/plain; charset=utf-8",
+	".md": "text/plain; charset=utf-8", ".toml": "text/plain; charset=utf-8", ".tsv": "text/plain; charset=utf-8",
+	".yaml": "text/plain; charset=utf-8", ".yml": "text/plain; charset=utf-8",
+	".epub": "application/epub+zip", ".heic": "image/heic",
+	".flac": "audio/flac", ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".opus": "audio/ogg", ".wav": "audio/wav",
+	".mov": "video/quicktime", ".mp4": "video/mp4",
+	".webmanifest": "application/manifest+json",
+}
+
+func init() {
+	for ext, kind := range kinds {
+		if err := mime.AddExtensionType(ext, kind); err != nil {
+			panic(err)
 		}
+	}
+}
+
+func contentType(name string, file io.ReadSeeker) (string, error) {
+	if kind := mime.TypeByExtension(strings.ToLower(path.Ext(name))); kind != "" {
+		return kind, nil
 	}
 	head := make([]byte, 512)
 	n, err := io.ReadFull(file, head)
@@ -148,7 +173,25 @@ func contentType(name string, file io.ReadSeeker) (string, error) {
 	return http.DetectContentType(head[:n]), err
 }
 
-func (s *server) list(w http.ResponseWriter, name string, dir *os.File) {
+func browser(r *http.Request) bool { return strings.Contains(r.Header.Get("Accept"), "text/html") }
+
+func show(w http.ResponseWriter, status int) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+	w.WriteHeader(status)
+	if _, err := w.Write(page); err != nil {
+		log.Print(err)
+	}
+}
+
+// list answers a browser with the page, which asks again for the entries; anything else gets those
+func (s *server) list(w http.ResponseWriter, r *http.Request, dir *os.File) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Vary", "Accept")
+	if browser(r) {
+		show(w, http.StatusOK)
+		return
+	}
 	found, err := dir.ReadDir(-1)
 	if err != nil {
 		fail(w, err)
@@ -160,45 +203,32 @@ func (s *server) list(w http.ResponseWriter, name string, dir *os.File) {
 		if err != nil || strings.HasPrefix(f.Name(), ".") {
 			continue
 		}
-		href := url.URL{Path: "./" + f.Name()}
-		if f.IsDir() {
-			href.Path += "/"
-		}
-		entries = append(entries, entry{f.Name(), href.String(), f.IsDir(), info.Size(), info.ModTime()})
+		entries = append(entries, entry{f.Name(), f.IsDir(), info.Size(), info.ModTime()})
 	}
-	slices.SortFunc(entries, func(a, b entry) int {
-		if name == inbox { // what came last first; its names begin with the time
-			return strings.Compare(b.Name, a.Name)
-		}
-		if a.Dir != b.Dir {
-			if a.Dir {
-				return -1
-			}
-			return 1
-		}
-		return strings.Compare(a.Name, b.Name)
-	})
-	crumbs, href := []crumb{}, "/"
-	for part := range strings.SplitSeq(name, "/") {
-		if part != "" {
-			href += part + "/"
-			crumbs = append(crumbs, crumb{part, (&url.URL{Path: href}).String()})
-		}
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
-	if err := page.Execute(w, map[string]any{"Path": name, "Crumbs": crumbs, "Entries": entries}); err != nil {
-		log.Print(err)
-	}
+	slices.SortFunc(entries, func(a, b entry) int { return strings.Compare(a.Name, b.Name) })
+	reply(w, http.StatusOK, entries)
 }
 
-// drop keeps a file under the time it came and the name it had
+// A name that says when it was: the rule for everything that happened once
+var stamped = regexp.MustCompile(`^\d{8}-\d{6}-.`)
+
+// drop keeps a file under the time it came and the name it had. A recording already says when it
+// began, and so does a folder, whose files come one by one: those keep their name
 func (s *server) drop(w http.ResponseWriter, r *http.Request) {
-	name := r.PathValue("name")
-	if name == "" || !utf8.ValidString(name) || strings.ContainsAny(name, "/\x00") {
+	name := r.PathValue("path")
+	folder := strings.Contains(name, "/")
+	// Escaped, a slash or a dot reaches here as sent: only a path already plain is taken
+	if !fs.ValidPath(name) || name == "." || strings.ContainsRune(name, 0) || folder && !stamped.MatchString(name) {
 		http.Error(w, "not a file name", http.StatusBadRequest)
 		return
+	}
+	if folder {
+		if err := s.root.MkdirAll(path.Join(inbox, path.Dir(name)), 0o770); err != nil {
+			fail(w, err)
+			return
+		}
+	} else if !stamped.MatchString(name) {
+		name = s.now().Format("20060102-150405-") + name
 	}
 	s.keep(w, r, name, func(kept received) any { return kept })
 }
@@ -213,23 +243,21 @@ func (s *server) recording(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	receipt := map[string]string{"id": id}
-	name := id + ".m4a"
-	if had, _ := fs.Glob(s.root.FS(), inbox+"/*-"+name); len(had) > 0 {
+	if had, _ := fs.Glob(s.root.FS(), inbox+"/*-"+id+".m4a"); len(had) > 0 {
 		reply(w, http.StatusOK, receipt)
 		return
 	}
-	s.keep(w, r, name, func(received) any { return receipt })
+	s.keep(w, r, s.now().Format("20060102-150405-")+id+".m4a", func(received) any { return receipt })
 }
 
 func (s *server) keep(w http.ResponseWriter, r *http.Request, name string, receipt func(received) any) {
-	stamp := s.now().Format("20060102-150405-")
-	partial := path.Join(inbox, "."+stamp+strconv.FormatInt(time.Now().UnixNano(), 36)+".part")
-	file, err := s.root.OpenFile(partial, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o660)
+	half := path.Join(inbox, "."+rand.Text()+partial)
+	file, err := s.root.OpenFile(half, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o660)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	defer s.root.Remove(partial)
+	defer s.root.Remove(half)
 	defer file.Close()
 	bytes, err := io.Copy(file, r.Body)
 	if err == nil {
@@ -244,15 +272,15 @@ func (s *server) keep(w http.ResponseWriter, r *http.Request, name string, recei
 	}
 	// When a photo or a recording was made is often written nowhere else
 	if made, err := http.ParseTime(r.Header.Get("Last-Modified")); err == nil {
-		if err := s.root.Chtimes(partial, made, made); err != nil {
+		if err := s.root.Chtimes(half, made, made); err != nil {
 			fail(w, err)
 			return
 		}
 	}
 	for n := 1; ; n++ {
-		kept := fit(stamp, name, n)
+		kept := path.Join(path.Dir(name), fit(path.Base(name), n))
 		// Link, unlike rename, never replaces a file
-		err := s.root.Link(partial, path.Join(inbox, kept))
+		err := s.root.Link(half, path.Join(inbox, kept))
 		if errors.Is(err, fs.ErrExist) {
 			continue
 		}
@@ -266,8 +294,8 @@ func (s *server) keep(w http.ResponseWriter, r *http.Request, name string, recei
 }
 
 // fit makes the nth name to try, in the 255 bytes a file system takes, extension kept
-func fit(stamp, name string, n int) string {
-	ext := filepath.Ext(name)
+func fit(name string, n int) string {
+	ext := path.Ext(name)
 	if len(ext) > 16 {
 		ext = ""
 	}
@@ -275,11 +303,11 @@ func fit(stamp, name string, n int) string {
 	if n > 1 {
 		ext = "-" + strconv.Itoa(n) + ext
 	}
-	for len(stamp)+len(stem)+len(ext) > 255 {
+	for len(stem)+len(ext) > 255 {
 		_, last := utf8.DecodeLastRuneInString(stem)
 		stem = stem[:len(stem)-last]
 	}
-	return stamp + stem + ext
+	return stem + ext
 }
 
 func reply(w http.ResponseWriter, status int, body any) {
@@ -301,15 +329,4 @@ func fail(w http.ResponseWriter, err error) {
 		log.Print(err)
 	}
 	http.Error(w, http.StatusText(status), status)
-}
-
-func size(bytes int64) string {
-	value, unit := float64(bytes), 0
-	for value >= 1000 && unit < 4 {
-		value, unit = value/1000, unit+1
-	}
-	if unit == 0 {
-		return fmt.Sprintf("%d B", bytes)
-	}
-	return fmt.Sprintf("%.1f %cB", value, " kMGT"[unit])
 }

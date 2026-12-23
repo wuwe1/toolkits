@@ -137,11 +137,24 @@ func TestAnUploadCutShortLeavesNothing(t *testing.T) {
 	}
 }
 
+func TestAStartClearsWhatCameHalf(t *testing.T) {
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, inbox, ".X"+partial), "ha")
+	write(t, filepath.Join(dir, inbox, ".mine"), "kept")
+	if _, err := newHandler(dir, time.Now); err != nil {
+		t.Fatal(err)
+	}
+	if left := names(t, filepath.Join(dir, inbox)); len(left) != 1 || left[0] != ".mine" {
+		t.Errorf("left %v", left)
+	}
+}
+
 func TestOnlyTheInboxTakesFiles(t *testing.T) {
 	dir, ask := serve(t)
 	write(t, filepath.Join(dir, "books", "a.txt"), "kept")
 	for _, try := range [][2]string{
-		{"PUT", "/books/a.txt"}, {"PUT", "/a.txt"}, {"PUT", "/inbox/x/a.txt"}, {"PUT", "/inbox/..%2Fbooks%2Fa.txt"},
+		{"PUT", "/books/a.txt"}, {"PUT", "/a.txt"}, {"PUT", "/inbox/"}, {"PUT", "/inbox/x/a.txt"},
+		{"PUT", "/inbox/..%2Fbooks%2Fa.txt"}, {"PUT", "/inbox/20260102-150405-x%2F..%2F..%2Fbooks%2Fa.txt"},
 		{"DELETE", "/books/a.txt"}, {"POST", "/inbox/a.txt"},
 	} {
 		if status := ask(try[0], try[1], "changed").StatusCode; status < 400 {
@@ -172,18 +185,46 @@ func TestNothingOutsideTheDirectoryIsRead(t *testing.T) {
 
 func TestADirectoryIsListed(t *testing.T) {
 	dir, ask := serve(t)
-	write(t, filepath.Join(dir, "books", "C# & <b>: 1.pdf"), "%PDF-")
+	write(t, filepath.Join(dir, "books", "C# & <b>.pdf"), "%PDF-")
 	write(t, filepath.Join(dir, "books", ".hidden"), "")
+	write(t, filepath.Join(dir, "books", "old", "a"), "")
 	response := ask("GET", "/books", "")
 	if response.Request.URL.Path != "/books/" {
 		t.Errorf("at %s", response.Request.URL.Path)
 	}
-	page := text(t, response.Body)
-	if !strings.Contains(page, `href="./C%23%20&amp;%20%3Cb%3E:%201.pdf"`) || !strings.Contains(page, "C# &amp; &lt;b&gt;: 1.pdf") {
-		t.Error(page)
+	var got []entry
+	if err := json.NewDecoder(response.Body).Decode(&got); err != nil {
+		t.Fatal(err)
 	}
-	if strings.Contains(page, "hidden") {
-		t.Error("lists a hidden file")
+	if len(got) != 2 || got[0].Name != "C# & <b>.pdf" || got[0].Bytes != 5 || got[0].Dir || got[1].Name != "old" || !got[1].Dir {
+		t.Errorf("%+v", got)
+	}
+	if kind := ask("GET", "/books/", "", "Accept", "text/html,*/*").Header.Get("Content-Type"); kind != "text/html; charset=utf-8" {
+		t.Errorf("a browser gets %s", kind)
+	}
+}
+
+func TestWhatIsNotThere(t *testing.T) {
+	_, ask := serve(t)
+	for accept, kind := range map[string]string{"text/html,*/*": "text/html", "*/*": "text/plain"} {
+		response := ask("GET", "/gone/", "", "Accept", accept)
+		if got := response.Header.Get("Content-Type"); response.StatusCode != http.StatusNotFound || !strings.HasPrefix(got, kind) {
+			t.Errorf("%s: %s %s", accept, response.Status, got)
+		}
+	}
+}
+
+func TestANameThatSaysWhenKeepsIt(t *testing.T) {
+	dir, ask := serve(t)
+	ask("PUT", "/inbox/20251111-111111-talk.m4a", "sound")
+	ask("PUT", "/inbox/20251111-111111-trip/day%201/a.jpg", "a")
+	ask("PUT", "/inbox/20251111-111111-trip/b.jpg", "b")
+	for name, want := range map[string]string{
+		"20251111-111111-talk.m4a": "sound", "20251111-111111-trip/day 1/a.jpg": "a", "20251111-111111-trip/b.jpg": "b",
+	} {
+		if got, err := os.ReadFile(filepath.Join(dir, inbox, name)); err != nil || string(got) != want {
+			t.Errorf("%s: %q, %v", name, got, err)
+		}
 	}
 }
 
@@ -198,6 +239,8 @@ func TestTypes(t *testing.T) {
 		"page":   {"<!doctype html>", "text/html; charset=utf-8", true},
 		"a.pdf":  {"%PDF-", "application/pdf", false},
 		"a.md":   {"# 标题", "text/plain; charset=utf-8", false},
+		"a.opus": {"OggS", "audio/ogg", false},
+		"a.epub": {"PK", "application/epub+zip", false},
 	} {
 		write(t, filepath.Join(dir, name), want.content)
 		response := ask("GET", "/"+name, "")
@@ -231,7 +274,7 @@ func TestARecordingSentAgainIsKeptOnce(t *testing.T) {
 }
 
 func TestLongNamesAreCutBetweenCharacters(t *testing.T) {
-	got := fit("20260102-150405-", strings.Repeat("录", 200)+".m4a", 12)
+	got := fit("20260102-150405-"+strings.Repeat("录", 200)+".m4a", 12)
 	if want := "20260102-150405-" + strings.Repeat("录", 77) + "-12.m4a"; got != want || len(got) > 255 {
 		t.Errorf("%d bytes: %s", len(got), got)
 	}
