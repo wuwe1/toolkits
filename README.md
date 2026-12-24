@@ -12,6 +12,7 @@ Small tools, each in its own directory. One flake builds them all:
 - [health](health): what a Linux machine would want you to know, on demand over ssh: failed units, nearly full disks, ZFS pools (exits 1 when one is wrong)
 - [ghostty-theme-picker](ghostty-theme-picker): pick Ghostty's light and dark theme, and see it at once (macOS)
 - [macctl](macctl): operate macOS apps via JSON, including background AX controls and Numbers tables
+- [mirror](mirror): what Syncthing is doing with this machine's folders, on one terminal screen: what has arrived, what is on its way, and why a folder has stopped. Into a pipe it is one line a folder, for scripts and agents
 - [peek](peek): record a single window or keep windows, videos, files, herdr panes or the camera in a floating stack (macOS)
 - [proxies](proxies): the nodes of a Clash/mihomo subscription: `proxies speed` measures each through mihomo itself (download speed, latency, UDP answers; a table or JSON), `proxies convert` prints them as sing-box outbounds
 - [quicklook](quicklook): Finder's Quick Look panel from the terminal (macOS)
