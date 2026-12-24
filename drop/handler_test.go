@@ -256,23 +256,6 @@ func TestTypes(t *testing.T) {
 	}
 }
 
-func TestARecordingSentAgainIsKeptOnce(t *testing.T) {
-	dir, ask := serve(t)
-	id := "0F8FAD5B-D9CB-469F-A165-70867728950E"
-	for _, want := range []int{http.StatusCreated, http.StatusOK} {
-		response := ask("PUT", "/recordings/"+id, "sound")
-		if got := text(t, response.Body); response.StatusCode != want || got != `{"id":"`+id+"\"}\n" {
-			t.Errorf("%d %s", response.StatusCode, got)
-		}
-	}
-	if got := names(t, filepath.Join(dir, inbox)); len(got) != 1 || got[0] != "20260102-150405-"+id+".m4a" {
-		t.Errorf("kept %v", got)
-	}
-	if status := ask("PUT", "/recordings/*", "sound").StatusCode; status != http.StatusBadRequest {
-		t.Errorf("an id of *: %d", status)
-	}
-}
-
 func TestLongNamesAreCutBetweenCharacters(t *testing.T) {
 	got := fit("20260102-150405-"+strings.Repeat("录", 200)+".m4a", 12)
 	if want := "20260102-150405-" + strings.Repeat("录", 77) + "-12.m4a"; got != want || len(got) > 255 {

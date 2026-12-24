@@ -7,7 +7,7 @@ Small tools, each in its own directory. One flake builds them all:
 
 - [asr](asr): speech to text on Apple silicon, one model (Qwen3-ASR) for every program: `asr-server`, the OpenAI Audio API with the model kept loaded, and `asr` for files
 - [canvas](canvas): living documentation on a zoomable canvas: adapters (shell commands) print what a project's code, tests and running app say, `canvas.json` says what goes on which page, and it is redrawn as the code changes. Not in the flake: run `node canvas/server/canvas.ts` from a checkout, after `npm ci`
-- [drop](drop): one directory as a web page on your tailnet: browse it, play its recordings, and drop files, folders, pasted images, text or a new recording into its `inbox`. It has no login: put it behind `tailscale serve` (`drop -listen unix:/run/drop.sock directory`). With an iPhone app that sends voice recordings
+- [drop](drop): one directory as a web page on your tailnet: browse it, play its recordings, and drop files, folders, pasted images, text or a new recording into its `inbox`. It has no login: put it behind `tailscale serve` (`drop -listen unix:/run/drop.sock directory`).
 - [gh-attachment](gh-attachment): upload images or videos as GitHub user attachments and print their URLs, with gh's token
 - [health](health): what a Linux machine would want you to know, on demand over ssh: failed units, nearly full disks, ZFS pools (exits 1 when one is wrong)
 - [ghostty-theme-picker](ghostty-theme-picker): pick Ghostty's light and dark theme, and see it at once (macOS)

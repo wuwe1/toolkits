@@ -28,11 +28,6 @@
           lib.mapAttrs (name: _: lib.callPackageWith (pkgs // { inherit pyproject-nix uv2nix pyproject-build-systems; }) ./${name}/package.nix { }) tools
         )
       );
-      devShells = each (pkgs: lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
-        drop = pkgs.mkShell {
-          packages = [ pkgs.xcodegen ];
-        };
-      });
       checks = each (
         pkgs:
         {

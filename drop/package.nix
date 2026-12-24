@@ -1,8 +1,8 @@
 { buildGoModule, esbuild, librsvg, nodejs, typescript }:
 buildGoModule {
   pname = "drop";
-  version = "1.1.0";
-  src = ./server;
+  version = "1.2.0";
+  src = ./.;
   vendorHash = null;
   nativeBuildInputs = [ esbuild librsvg nodejs typescript ];
   preBuild = ''

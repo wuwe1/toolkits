@@ -76,7 +76,6 @@ func newHandler(dir string, now func() time.Time) (http.Handler, error) {
 	mux.Handle("GET /-/", http.StripPrefix("/-/", http.FileServerFS(assets)))
 	// PUT, which a page of another site cannot send without asking first
 	mux.HandleFunc("PUT /"+inbox+"/{path...}", s.drop)
-	mux.HandleFunc("PUT /recordings/{id}", s.recording)
 	return mux, nil
 }
 
@@ -230,27 +229,10 @@ func (s *server) drop(w http.ResponseWriter, r *http.Request) {
 	} else if !stamped.MatchString(name) {
 		name = s.now().Format("20060102-150405-") + name
 	}
-	s.keep(w, r, name, func(kept received) any { return kept })
+	s.keep(w, r, name)
 }
 
-var uuid = regexp.MustCompile(`^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$`)
-
-// recording is where the iPhone app sends. It sends again under the same id until it hears back
-func (s *server) recording(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	if !uuid.MatchString(id) {
-		http.Error(w, "not an id", http.StatusBadRequest)
-		return
-	}
-	receipt := map[string]string{"id": id}
-	if had, _ := fs.Glob(s.root.FS(), inbox+"/*-"+id+".m4a"); len(had) > 0 {
-		reply(w, http.StatusOK, receipt)
-		return
-	}
-	s.keep(w, r, s.now().Format("20060102-150405-")+id+".m4a", func(received) any { return receipt })
-}
-
-func (s *server) keep(w http.ResponseWriter, r *http.Request, name string, receipt func(received) any) {
+func (s *server) keep(w http.ResponseWriter, r *http.Request, name string) {
 	half := path.Join(inbox, "."+rand.Text()+partial)
 	file, err := s.root.OpenFile(half, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o660)
 	if err != nil {
@@ -288,7 +270,7 @@ func (s *server) keep(w http.ResponseWriter, r *http.Request, name string, recei
 			fail(w, err)
 			return
 		}
-		reply(w, http.StatusCreated, receipt(received{kept, bytes}))
+		reply(w, http.StatusCreated, received{kept, bytes})
 		return
 	}
 }
