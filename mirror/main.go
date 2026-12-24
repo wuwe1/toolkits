@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -101,7 +102,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		since := msg.since
 		for _, c := range msg.list {
 			since = max(since, c.ID)
-			if c.Data.Type != "dir" {
+			if c.Data.Type != "dir" && !strings.Contains("/"+c.Data.Path, "/.git/") {
 				m.changes = append(m.changes, c)
 			}
 		}
