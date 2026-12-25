@@ -17,7 +17,8 @@ enum Command: Equatable, Sendable {
   case window(String)
   case video(String)
   case file(String)
-  case pane(String)
+  case pane(String, on: String?)
+  case screen(String)
   case front(String)
   case order([String])
   case fan(Bool)
@@ -81,7 +82,10 @@ func parse(_ all: [String]) -> Result<(Command, Placement), ParseError> {
     case ("window", 2): .window(args[1])
     case ("video", 2): .video(args[1])
     case ("file", 2): .file(args[1])
-    case ("pane", 2): .pane(args[1])
+    case ("pane", 2): .pane(args[1], on: nil)
+    case ("pane", 3): .pane(args[2], on: args[1])
+    // not an option: ssh would take it for one of its own
+    case ("screen", 2) where !args[1].hasPrefix("-"): .screen(args[1])
     case ("front", 2): .front(args[1])
     case ("order", 2...): .order(Array(args.dropFirst()))
     case ("fan", 1): .fan(true)
@@ -510,18 +514,99 @@ func ink(_ style: Style, _ look: Look) -> Ink {
   return Ink(fg: fg, bg: bg, alpha: style.dim ? 0.5 : 1)
 }
 
+// MARK: Another machine's screen, as it arrives: H.264 in FLV
+
+// FLV gives each picture's length before the picture, so one is decoded as soon as it is all here.
+// Bare H.264 ends a picture only where the next begins: always a frame late.
+struct Flv {
+  enum Part: Equatable, Sendable {
+    case parameters([Data])  // SPS and PPS, before the first picture and after a change
+    case picture(Data)  // its NAL units, each after its length in four bytes
+  }
+
+  struct Malformed: Error, Equatable {}
+
+  private var rest = Data()
+  private var started = false
+
+  // Whole parts out of what has come so far. Anything but video is passed over: the far side sends
+  // an empty script tag every second in which its screen stands still.
+  mutating func read(_ data: Data) throws(Malformed) -> [Part] {
+    rest.append(data)
+    var bytes = rest[...]
+    var parts: [Part] = []
+    if !started {
+      guard bytes.count >= 13 else { return [] }
+      guard bytes.starts(with: Array("FLV".utf8)) else { throw Malformed() }
+      bytes = bytes.dropFirst(13)
+      started = true
+    }
+    while bytes.count >= 11 {
+      let size = big(bytes.dropFirst(1).prefix(3))
+      guard bytes.count >= 11 + size + 4 else { break }
+      if bytes[bytes.startIndex] == 9, let part = try video(bytes.dropFirst(11).prefix(size)) { parts.append(part) }
+      bytes = bytes.dropFirst(11 + size + 4)
+    }
+    rest = Data(bytes)
+    return parts
+  }
+
+  // Frame type and codec, packet type, three bytes of composition time, then the packet
+  private func video(_ body: Data) throws(Malformed) -> Part? {
+    guard body.count >= 5, body[body.startIndex] & 0x0f == 7 else { throw Malformed() }
+    let packet = body.dropFirst(5)
+    switch body[body.startIndex + 1] {
+    case 0: return .parameters(try parameterSets(packet))
+    case 1: return .picture(Data(packet))
+    default: return nil  // the end of the sequence
+    }
+  }
+
+  // An AVCDecoderConfigurationRecord: six bytes, the last counting the SPS, then those, then a count
+  // of PPS and those, each after its length in two bytes
+  private func parameterSets(_ record: Data) throws(Malformed) -> [Data] {
+    var bytes = record.dropFirst(5)
+    var sets: [Data] = []
+    for mask: UInt8 in [0x1f, 0xff] {
+      guard let count = bytes.first else { throw Malformed() }
+      bytes = bytes.dropFirst()
+      for _ in 0..<(count & mask) {
+        guard bytes.count >= 2 else { throw Malformed() }
+        let size = big(bytes.prefix(2))
+        guard bytes.count >= 2 + size else { throw Malformed() }
+        sets.append(Data(bytes.dropFirst(2).prefix(size)))
+        bytes = bytes.dropFirst(2 + size)
+      }
+    }
+    guard sets.count >= 2 else { throw Malformed() }
+    return sets
+  }
+}
+
+private func big(_ bytes: Data) -> Int { bytes.reduce(0) { $0 << 8 | Int($1) } }
+
+// The next card to the front and the front one to the back, or the other way round: pressed over and
+// over, it comes past every card
+func turned<T>(_ cards: [T], by step: Int) -> [T] {
+  step > 0 ? Array(cards.dropFirst() + cards.prefix(1)) : Array(cards.suffix(1) + cards.dropLast())
+}
+
+// How long to wait before asking a machine again, after so many times without a picture
+func patience(_ misses: Int) -> Double { min(pow(2, Double(misses)), 30) }
+
 // MARK: What the command and the stack say: one line of JSON each way
 
 struct CardInfo: Codable, Equatable, Sendable {
   var id: String?
   enum Kind: String, Codable, Sendable {
-    case window, video, file, pane, camera
+    case window, video, file, pane, screen, camera
   }
   var kind: Kind
   var window: UInt32?
   var path: String?
   var pane: String?
   var agent: String?
+  var machine: String?  // the one this card shows, when it is not this one
   var app: String?
   var bundleId: String?
   var title: String?

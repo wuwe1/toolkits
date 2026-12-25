@@ -45,10 +45,11 @@ struct CardView: View {
   var body: some View {
     let behind = CGFloat(min(index, 3))
     // piled up, every card takes the front card's size, so one tall card behind cannot stretch the pile
+    // a card just closed is drawn once more, with a place the stack no longer has
+    let spread = stack.fanned ? stack.spreadSizes : []
     let size =
-      stack.fanned
-      ? stack.spreadSizes[index]
-      : fitted(stack.cards.first?.aspect ?? card.aspect, in: stack.width)
+      spread.indices.contains(index)
+      ? spread[index] : fitted(stack.cards.first?.aspect ?? card.aspect, in: stack.width)
     Live(picture: card.picture)
       .frame(width: size.width, height: size.height)
       // the shadow comes from a still shape, not from the moving picture above it
@@ -78,6 +79,19 @@ struct CardView: View {
           .padding(8)
         }
       }
+      // two terminals look alike: which machine this one is, away from the grip and the ×
+      .overlay(alignment: stack.right ? .bottomTrailing : .bottomLeading) {
+        if let machine = card.info.machine {
+          Text(machine)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 8)
+            .frame(height: 22)
+            .background(.black.opacity(0.6), in: Capsule())
+            .padding(8)
+            .allowsHitTesting(false)
+        }
+      }
       .overlay(
         alignment: Alignment(horizontal: stack.right ? .leading : .trailing, vertical: stack.bottom ? .top : .bottom)
       ) {
@@ -89,7 +103,9 @@ struct CardView: View {
       .zIndex(Double(-index))
       .onHover { card.hovering = $0 }
       .accessibilityElement(children: .contain)
-      .accessibilityLabel(card.info.title ?? card.info.kind.rawValue)
+      .accessibilityLabel(
+        [card.info.title ?? card.info.kind.rawValue, card.info.machine].compactMap(\.self).joined(separator: ", ")
+      )
       .accessibilityAction { stack.order([card]) }
       .accessibilityAction(named: "Bring forward") { stack.bringForward(card) }
       .accessibilityAction(named: "Close") { stack.close(card) }

@@ -28,8 +28,11 @@ expect(command("close"), .close(nil), "close everything")
 expect(command("camera FaceTime"), .camera("FaceTime"), "a camera by name")
 expect(command("window"), nil, "window needs a query")
 expect(command("file a.png"), .file("a.png"), "a file")
-expect(command("pane w1:p2"), .pane("w1:p2"), "a herdr pane")
+expect(command("pane w1:p2"), .pane("w1:p2", on: nil), "a herdr pane")
+expect(command("pane studio w1:p2"), .pane("w1:p2", on: "studio"), "a pane on another machine")
 expect(command("pane"), nil, "pane needs an id")
+expect(command("screen studio"), .screen("studio"), "another machine's screen")
+expect(command("screen -oProxyCommand=x"), nil, "a machine is not an option for ssh")
 if case .success(let (c, p)) = parsed("window --at top-left Chrome --size 320") {
   expect(c, .window("Chrome"), "options go anywhere")
   expect(p, Placement(at: "top-left", size: 320), "--at and --size")
@@ -232,6 +235,37 @@ expect(folder("/Volumes/x", exists: false), "/Users/me/Desktop", "a folder that 
 expect(
   shotName(Date(timeIntervalSince1970: 0.25), in: .gmt), "Camera 1970-01-01 00.00.00.250.jpg",
   "a photo's name")
+
+// Another machine's screen
+func tag(_ kind: UInt8, _ body: [UInt8]) -> Data {
+  let n = body.count
+  return Data(
+    [kind, UInt8(n >> 16), UInt8(n >> 8 & 0xff), UInt8(n & 0xff), 0, 0, 0, 0, 0, 0, 0] + body + [0, 0, 0, 0])
+}
+let flvHead = Data("FLV".utf8) + Data([1, 1, 0, 0, 0, 9, 0, 0, 0, 0])
+let record: [UInt8] = [0x17, 0, 0, 0, 0, 1, 0x64, 0, 0x28, 0xff, 0xe1, 0, 2, 0x67, 0x64, 1, 0, 1, 0x68]
+let stream =
+  flvHead + tag(18, [2, 0, 0]) + tag(9, record) + tag(9, [0x17, 1, 0, 0, 0, 0, 0, 0, 1, 0x65]) + tag(18, [])
+  + tag(9, [0x27, 1, 0, 0, 0, 0, 0, 0, 1, 0x41])
+let parts: [Flv.Part] = [
+  .parameters([Data([0x67, 0x64]), Data([0x68])]), .picture(Data([0, 0, 0, 1, 0x65])),
+  .picture(Data([0, 0, 0, 1, 0x41])),
+]
+var whole = Flv()
+expect(try? whole.read(stream), parts, "parameters and pictures, the rest passed over")
+var bitwise = Flv()
+expect(stream.flatMap { (try? bitwise.read(Data([$0]))) ?? [] }, parts, "the same, a byte at a time")
+var early = Flv()
+expect(try? early.read(stream.dropLast(4)).count, 2, "a picture waits for its end")
+expect(try? early.read(stream.suffix(4)), [parts[2]], "and no longer")
+var wrong = Flv()
+expect((try? wrong.read(Data("Permission denied.".utf8))) == nil, true, "something other than video")
+var cut = Flv()
+expect((try? cut.read(flvHead + tag(9, Array(record.prefix(14))))) == nil, true, "a record cut short")
+expect(turned([1, 2, 3], by: 1), [2, 3, 1], "the next card")
+expect(turned([1, 2, 3], by: -1), [3, 1, 2], "the one before")
+expect(turned([1], by: 1), [1], "nothing to turn to")
+expect([0, 1, 4, 9].map(patience), [1, 2, 16, 30], "asked less and less often, but asked")
 
 print(failures == 0 ? "✓ all passed" : "\(failures) failed")
 exit(failures == 0 ? 0 : 1)

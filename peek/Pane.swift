@@ -3,22 +3,41 @@
 @preconcurrency import AppKit
 import CoreText
 
-// herdr's output, or nil when it is not there or fails
-func herdr(_ args: [String]) -> Data? {
-  let process = Process()
-  process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-  process.arguments = ["herdr"] + args
-  let out = Pipe()
-  process.standardOutput = out
-  process.standardError = FileHandle.nullDevice
-  guard (try? process.run()) != nil else { return nil }
-  let data = out.fileHandleForReading.readDataToEndOfFile()
-  process.waitUntilExit()
-  return process.terminationStatus == 0 ? data : nil
+// herdr here, or on a machine it has saved
+struct Herdr: Sendable {
+  var machine: String?
+
+  private func run(_ args: [String], complaints: Bool = false) -> (data: Data, status: Int32)? {
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+    process.arguments = ["herdr"] + (machine.map { ["--machine", $0] } ?? []) + args
+    let out = Pipe()
+    process.standardInput = FileHandle.nullDevice
+    process.standardOutput = out
+    process.standardError = complaints ? out : FileHandle.nullDevice
+    guard (try? process.run()) != nil else { return nil }
+    let data = out.fileHandleForReading.readDataToEndOfFile()
+    process.waitUntilExit()
+    return (data, process.terminationStatus)
+  }
+
+  // Its output, or nil when it is not there or fails
+  func callAsFunction(_ args: [String]) -> Data? {
+    guard let answer = run(args), answer.status == 0 else { return nil }
+    return answer.data
+  }
+
+  // Whether the pane has closed. A machine that does not answer has not said so; herdr here not
+  // answering has quit, and its panes with it.
+  func closed(_ pane: String) -> Bool {
+    guard let answer = run(["pane", "get", pane], complaints: true) else { return machine == nil }
+    if answer.status == 0 { return false }
+    return machine == nil || answer.data.range(of: Data("pane_not_found".utf8)) != nil
+  }
 }
 
 // The pane's size in cells, from the layout of its tab
-func paneGrid(_ pane: String) -> (cols: Int, rows: Int)? {
+func paneGrid(_ pane: String, _ herdr: Herdr) -> (cols: Int, rows: Int)? {
   guard let data = herdr(["pane", "layout", "--pane", pane]),
     let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
     let layout = (json["result"] as? [String: Any])?["layout"] as? [String: Any],
@@ -175,6 +194,7 @@ func paint(
 // two seconds as a strip, not at all when hidden. All on a queue of its own.
 final class PaneFeed: @unchecked Sendable {
   let pane: String
+  let herdr: Herdr
   let picture: CALayer
   let look: Look
   let type: Typeface
@@ -192,10 +212,11 @@ final class PaneFeed: @unchecked Sendable {
   private var misses = 0
 
   init(
-    pane: String, grid: (cols: Int, rows: Int), look: Look, picture: CALayer,
+    pane: String, herdr: Herdr, grid: (cols: Int, rows: Int), look: Look, picture: CALayer,
     onGrid: @escaping @Sendable (CGSize) -> Void, onGone: @escaping @Sendable () -> Void
   ) {
     self.pane = pane
+    self.herdr = herdr
     self.grid = grid
     self.look = look
     self.type = Typeface(look.font)
@@ -248,19 +269,27 @@ final class PaneFeed: @unchecked Sendable {
     }
   }
 
+  // The last screen stays while a machine does not answer, but not as if it were the present
+  private func fade(_ on: Bool) {
+    CATransaction.begin()
+    picture.opacity = on ? 0.35 : 1
+    CATransaction.commit()
+  }
+
   @discardableResult private func tick() -> Bool {
     ticks += 1
     // a pane resized: every two seconds or so is soon enough
-    if ticks % 8 == 0, let g = paneGrid(pane), g != grid {
+    if ticks % 8 == 0, let g = paneGrid(pane, herdr), g != grid {
       grid = g
       onGrid(shape(g))
     }
     guard let data = herdr(["pane", "read", pane, "--source", "visible", "--format", "ansi"]) else {
       misses += 1
-      // gone, not just slow: herdr no longer knows it
-      if misses >= 3 && herdr(["pane", "get", pane]) == nil { onGone() }
+      if misses == 3 { fade(true) }
+      if misses >= 3 && herdr.closed(pane) { onGone() }
       return false
     }
+    if misses >= 3 { fade(false) }
     misses = 0
     let key = "\(pixels.width)x\(pixels.height) \(grid.cols)x\(grid.rows)"
     guard data != last || key != drawn else { return true }

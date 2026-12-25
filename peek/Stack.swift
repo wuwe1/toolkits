@@ -2,6 +2,7 @@
 // its own, answering the command over a socket. It leaves with the last of them.
 @preconcurrency import AVFoundation
 import AppKit
+import Carbon.HIToolbox
 import Observation
 @preconcurrency import ScreenCaptureKit
 import SwiftUI
@@ -72,6 +73,7 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Send
   @ObservationIgnored var player: AVPlayer?
   @ObservationIgnored var feed: PaneFeed?
   @ObservationIgnored var preview: FilePreview?
+  @ObservationIgnored var screen: ScreenFeed?
   @ObservationIgnored var watches: [NSKeyValueObservation] = []
   @ObservationIgnored var app: pid_t = 0
   @ObservationIgnored var paused = false  // the person paused this video
@@ -117,6 +119,8 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Send
     feed = nil
     preview?.stop()
     preview = nil
+    screen?.stop()
+    screen = nil
     watches.forEach { $0.invalidate() }
     watches = []
     player?.pause()
@@ -149,7 +153,9 @@ final class Tracker: NSResponder {
 }
 
 @MainActor @Observable final class Stack: NSObject, NSApplicationDelegate, NSWindowDelegate {
-  var cards: [Card] = []  // front first
+  var cards: [Card] = [] {  // front first
+    didSet { if (cards.count > 1) != (oldValue.count > 1) { listen(cards.count > 1) } }
+  }
   var fanned = false
   var width: CGFloat = 480
   // which corner of the screen the stack sits near; it grows away from it
@@ -172,6 +178,8 @@ final class Tracker: NSResponder {
   @ObservationIgnored let tracker = Tracker()
   @ObservationIgnored var monitor: Any?
   @ObservationIgnored var signals: [DispatchSourceSignal] = []
+  // ⌥⇥ and ⌥⇧⇥, taken only while there is something to switch between
+  @ObservationIgnored var switches: [HotKey] = []
 
   override init() {
     panel = StackPanel(
@@ -332,6 +340,17 @@ final class Tracker: NSResponder {
     retune()
   }
 
+  func listen(_ on: Bool) {
+    switches.forEach { $0.remove() }
+    guard on else { return switches = [] }
+    switches = [
+      HotKey(keyCode: kVK_Tab, modifiers: optionKey) { [weak self] in self?.turn(1) },
+      HotKey(keyCode: kVK_Tab, modifiers: optionKey | shiftKey) { [weak self] in self?.turn(-1) },
+    ].compactMap(\.self)
+  }
+
+  func turn(_ by: Int) { order(turned(cards, by: by)) }
+
   func grow(_ delta: CGFloat) {
     width = clampWidth(width + delta)
     reshaped()
@@ -358,6 +377,7 @@ final class Tracker: NSResponder {
       card.paused = player.rate > 0
       if card.paused { player.pause() } else { player.play() }
     } else if let pane = card.info.pane {
+      let herdr = Herdr(machine: card.info.machine)
       DispatchQueue.global().async { _ = herdr(["agent", "focus", pane]) }
     } else if let preview = card.preview {
       NSWorkspace.shared.open(preview.url)
@@ -476,6 +496,7 @@ final class Tracker: NSResponder {
 
   func paneCard(_ info: CardInfo) async throws -> Card {
     let id = info.pane ?? ""
+    let herdr = Herdr(machine: info.machine)
     let dark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
     let known = look
     // herdr and Ghostty are asked off the main thread
@@ -493,13 +514,14 @@ final class Tracker: NSResponder {
       f.known = true
       f.agent = pane["agent"] as? String
       f.title = pane["terminal_title_stripped"] as? String
-      f.grid = paneGrid(id)
+      f.grid = paneGrid(id, herdr)
       return f
     }.value
     let look = found.look
     self.look = look
     guard found.known else {
-      throw Failure("herdr knows no pane '\(id)', or herdr is not running; herdr pane list shows them")
+      let list = (["herdr"] + (info.machine.map { ["--machine", $0] } ?? []) + ["pane", "list"]).joined(separator: " ")
+      throw Failure("herdr knows no pane '\(id)', or does not answer; \(list) shows them")
     }
     guard let grid = found.grid else { throw Failure("herdr gives no size for pane '\(id)'") }
     var info = info
@@ -510,7 +532,7 @@ final class Tracker: NSResponder {
     picture.backgroundColor = cgColor(look.background)
     let card = newCard(info, picture: picture, aspect: .zero)
     let feed = PaneFeed(
-      pane: id, grid: grid, look: look, picture: picture,
+      pane: id, herdr: herdr, grid: grid, look: look, picture: picture,
       onGrid: { [weak self, weak card] size in
         Task { @MainActor in
           card?.aspect = size
@@ -527,6 +549,23 @@ final class Tracker: NSResponder {
     }
     card.aspect = feed.aspect
     card.feed = feed
+    return card
+  }
+
+  func screenCard(_ info: CardInfo) async throws -> Card {
+    let machine = info.machine ?? ""
+    let picture = CALayer()
+    picture.contentsGravity = .resizeAspect
+    let card = newCard(info, picture: picture, aspect: CGSize(width: 16, height: 9))
+    let feed = ScreenFeed(machine, picture: picture) { [weak self, weak card] size in
+      Task { @MainActor in
+        guard let card, card.aspect != size else { return }
+        card.aspect = size
+        self?.reshaped()
+      }
+    }
+    card.aspect = try await feed.start()
+    card.screen = feed
     return card
   }
 
@@ -560,6 +599,7 @@ final class Tracker: NSResponder {
           case .window: try await windowCard(info)
           case .file: try await fileCard(info)
           case .pane: try await paneCard(info)
+          case .screen: try await screenCard(info)
           case .video: try await videoCard(info)
           case .camera: throw Failure("use the camera command")
           }
